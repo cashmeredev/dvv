@@ -9,7 +9,7 @@ BIN			= build/main
 VENDOR_SRC	= vendor/monocypher.c vendor/monocypher-ed25519.c
 VENDOR_OBJ	= $(patsubst vendor/%.c,build/%.o,$(VENDOR_SRC))
 
-.PHONY: run check asan valgrind clean
+.PHONY: run check analyze asan valgrind clean
 
 run: $(BIN)
 	./$(BIN)
@@ -18,8 +18,17 @@ $(BIN): $(SRC) $(HDR) $(TPL) $(VENDOR_OBJ) Makefile
 	mkdir -p build
 	$(CC) $(CFLAGS) $(VENDOR) $(SRC) $(VENDOR_OBJ) -o $@
 
+TIDY		= clang-tidy --header-filter='src/.*'
+TIDYFLAGS	= -- -Wpedantic -Wall -Wextra $(VENDOR)
+
 check: $(TPL)
-	clang-tidy --header-filter='src/.*' $(SRC) -- -Wpedantic -Wall -Wextra $(VENDOR)
+	$(TIDY) --checks='-clang-analyzer-*' $(SRC) $(TIDYFLAGS)
+
+check/stfu: $(TPL)
+	./analyze.py $(SRC) $(VENDOR)
+
+analyze: $(TPL)
+	$(TIDY) --checks='-*,clang-analyzer-*' $(SRC) $(TIDYFLAGS)
 
 $(BIN)-asan: $(SRC) $(HDR) $(TPL) $(VENDOR_OBJ) Makefile
 	mkdir -p build
