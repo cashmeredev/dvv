@@ -102,15 +102,21 @@ int main(void)
   char* cstr_conf = cstr_data(&cstr_config);
   char errbuf[200];
   toml_table_t *config = toml_parse(cstr_conf, errbuf, sizeof(errbuf));
+  cstr_drop(&cstr_config);
 
-  for (int i = 0; i < toml_table_len(config); i++)
-    {
-      int keylen;
-      const char *key = toml_table_key(config, i, &keylen);
-      printf("INFO: config keys:\n%.*s\n", keylen, key);
-    }
+  /* for (int i = 0; i < toml_table_len(config); i++) */
+  /*   { */
+  /*     int keylen; */
+  /*     const char *key = toml_table_key(config, i, &keylen); */
+  /*     printf("INFO: config keys:\n%.*s\n", keylen, key); */
+  /*   } */
+  if (!config) {
+    return 1;
+  }
   toml_free(config);
   struct http_server_s *server = http_server_init(PORT, handle_request);
+  printf("starting dvv webserver");
+  fflush(stdout);
   http_server_listen(server);
   return 0;
 }
