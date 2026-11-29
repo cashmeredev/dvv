@@ -51,13 +51,13 @@ void User_drop(User *self)
 #define CONFIG_PATH "./data/config.toml"
 
 bool config_path_exists(const char *path) {
-    struct stat buf;
-    if (stat(path, &buf) == -1) {
-      return false;
-    }
-    else {
-      return true;
-    }
+  struct stat buf;
+  if (stat(path, &buf) == -1) {
+    return false;
+  }
+  else {
+    return true;
+  }
 }
 
 cstr config_read_file(const char *path)
@@ -79,19 +79,18 @@ void config_query_user_projects(toml_table_t *entry, Projects *user_projects)
     toml_value_t url  = toml_table_string(project, "url");
 
     if (name.ok && url.ok) {
-    Projects_push(
-                  user_projects,
-                  (Project){cstr_from(name.u.s), cstr_from(url.u.s)}
-                 );
+      Projects_push(
+                    user_projects,
+                    (Project){cstr_from(name.u.s), cstr_from(url.u.s)}
+                   );
     }
     free(name.u.s);
     free(url.u.s);
-    }
+  }
 }
 
-bool config_query_user(const char *user)
+bool config_query_user(cstr *request_user, User *user)
 {
-  User found_user = {0};
   bool toml_file_exists = config_path_exists(CONFIG_PATH);
   if (toml_file_exists == false) {
     printf("ERROR: conf file does not exist. please create one.\n");
@@ -111,20 +110,27 @@ bool config_query_user(const char *user)
   if (!users) {
     return false;
   }
+  bool found = false;
   for (c_range32(i, toml_array_len(users)))
     {
       toml_table_t *entry = toml_array_table(users, i);
       toml_value_t name = toml_table_string(entry, "name");
       if (!name.ok) {
-        continue;
+        return false;
       }
-      bool found = strcmp(name.u.s, user) == 0;
-      free(name.u.s);
+      found = strcmp(name.u.s, cstr_str(request_user)) == 0;
       if (found) {
+        user->name = cstr_from(name.u.s);
+        toml_value_t description = toml_table_string(entry, "description");
         printf("INFO: found user: %s\n", user);
-        config_query_user_projects(entry, &found_user.projects);
+        config_query_user_projects(entry, &user->projects);
+        if (description.ok) {
+          user->description = cstr_from(description.u.s);
+          free(description.u.s);
+          break;
+        }
       }
     }
   toml_free(config);
-  return true;
+  return found;
 }

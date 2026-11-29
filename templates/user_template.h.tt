@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <html>
   <head>
-    <title>@%STR(username)%</title>
+    <title>@%STR(cstr_str(&user->name))%</title>
   </head>
   <body>
-     <h1>@%STR(username)%</h1>
-     <p>%STR(description)%</p>
+     <h1>@%STR(cstr_str(&user->name))%</h1>
+     <p>%STR(cstr_str(&user->description))%</p>
      <h2>Projects</h2>
      <ul>
-%for (size_t index = 0; index < project_count; index++) {%
-       <li>%STR(projects[index])%</li>
+%for (c_each(it, Projects, user->projects)) {%
+       <li>%STR(cstr_str(&it.ref->name))%</li>
 %}%
      </ul>
   </body>

@@ -38,12 +38,7 @@ static cstr render_index(const char *title)
   TEMPLATE_END
 }
 
-static cstr render_user(
-  const char *username,
-  const char *description,
-  const char **projects,
-  size_t project_count
-)
+static cstr render_user(const User *user)
 {
   TEMPLATE_BEGIN
 #include "user_template.h"

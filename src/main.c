@@ -7,10 +7,10 @@
 #include "stc/cstr.h"
 #define i_import
 #include "stc/csview.h"
+#include "config.h"
 #include "template.h"
 #include <stdbool.h>
 #include "sign.h"
-#include "config.h"
 #include "toml-c.h"
 
 typedef enum {
@@ -60,11 +60,20 @@ void handle_request(struct http_request_s *request)
     }
 
   // TODO: make user handler generic
-  else if (csview_equals(method, "GET") && csview_equals(target, "/@cashmere"))
+  else if (csview_equals(method, "GET") && csview_starts_with(target, "/@"))
     {
-      const char *projects[] = {"Project 1", "Project 2"};
-      cstr user = render_user( "cashmere", "Hello, Sailor!", projects, 2);
-      respond(request, HTTP_OK, user);
+      csview username_sv = csview_subview(target, 2, target.size - 2);
+      cstr username = cstr_from_sv(username_sv);
+      User user = {0};
+      bool found = config_query_user(&username, &user);
+      if (!found)
+      {
+        cstr not_found = render_error(HTTP_NOT_FOUND);
+        respond(request, HTTP_NOT_FOUND, not_found);
+        return;
+      }
+      cstr render = render_user(&user);
+      respond(request, HTTP_OK, render);
 
       // FIXME: change to secure way to generate and store secret/public key
       uint8_t secret_key[64];
