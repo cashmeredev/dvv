@@ -30,14 +30,14 @@ void Project_drop(Project *self)
 typedef struct {
   cstr name;
   cstr description;
-  Project projects;
+  Projects projects;
 } User;
 
 User User_clone(User user)
 {
   user.name        = cstr_clone(user.name);
   user.description = cstr_clone(user.description);
-  user.projects    = Project_clone(user.projects);
+  user.projects    = Projects_clone(user.projects);
   return user;
 }
 
@@ -45,7 +45,7 @@ void User_drop(User *self)
 {
   cstr_drop(&self->name);
   cstr_drop(&self->description);
-  Project_drop(&self->projects);
+  Projects_drop(&self->projects);
 }
 
 #define CONFIG_PATH "./data/config.toml"
@@ -66,7 +66,7 @@ cstr config_read_file(const char *path)
   return config;
 }
 
-void config_query_user_projects(toml_table_t *entry)
+void config_query_user_projects(toml_table_t *entry, Projects *user_projects)
 {
   toml_array_t *projects = toml_table_array(entry, "projects");
   if (!projects) {
@@ -76,17 +76,22 @@ void config_query_user_projects(toml_table_t *entry)
   for (c_range32(i, toml_array_len(projects))) {
     toml_table_t *project = toml_array_table(projects, i);
     toml_value_t name = toml_table_string(project, "name");
+    toml_value_t url  = toml_table_string(project, "url");
 
-    if (!name.ok) {
-    continue;
+    if (name.ok && url.ok) {
+    Projects_push(
+                  user_projects,
+                  (Project){cstr_from(name.u.s), cstr_from(url.u.s)}
+                 );
     }
-    printf("INFO: project: %s\n", name.u.s);
     free(name.u.s);
+    free(url.u.s);
     }
 }
 
 bool config_query_user(const char *user)
 {
+  User found_user = {0};
   bool toml_file_exists = config_path_exists(CONFIG_PATH);
   if (toml_file_exists == false) {
     printf("ERROR: conf file does not exist. please create one.\n");
@@ -117,7 +122,7 @@ bool config_query_user(const char *user)
       free(name.u.s);
       if (found) {
         printf("INFO: found user: %s\n", user);
-        config_query_user_projects(entry);
+        config_query_user_projects(entry, &found_user.projects);
       }
     }
   toml_free(config);
