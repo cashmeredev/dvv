@@ -1,0 +1,1679 @@
+// ### BEGIN_FILE_INCLUDE: vec.h
+
+// ### BEGIN_FILE_INCLUDE: linkage.h
+#undef STC_API
+#undef STC_DEF
+
+#if !defined i_implement && (defined STC_IMPLEMENT || defined i_import || defined i_body)
+  #define i_implement
+#endif
+#if defined i_header || defined STC_HEADER || defined i_implement
+  // external linking, used for non-templated modules
+  #ifdef __cplusplus
+    #define STC_API extern "C"
+  #else
+    #define STC_API extern
+  #endif
+  #define STC_DEF
+#else
+  // static linking, default for templated containers
+  #if defined __GNUC__ || defined __clang__ || defined __INTEL_LLVM_COMPILER
+    #define STC_API static __attribute__((unused))
+  #else
+    #define STC_API static inline
+  #endif
+  #define STC_DEF static
+  #ifndef i_implement
+    #define i_implement
+  #endif
+#endif
+
+#ifdef STC_ALLOCATOR
+  #define i_allocator STC_ALLOCATOR
+#endif
+#if defined i_aux && defined i_allocator
+  #define _i_aux_alloc
+#endif
+#if !defined i_allocator
+  #define i_allocator c
+#endif
+// Derive i_malloc from i_realloc if i_realloc is defined.
+#if !defined i_malloc && defined i_realloc
+  #define i_malloc(new_sz) i_realloc(NULL, 0, new_sz)
+#elif !defined i_malloc // ..and not defined i_realloc
+  // Derive both from i_allocator. Note, i_realloc will not be defined
+  // if only i_malloc is and will produce compiler error if used.
+  #define i_malloc(new_sz) c_JOIN(i_allocator, _malloc)(new_sz)
+  #define i_realloc(ptr, sz, new_sz) c_JOIN(i_allocator, _realloc)(ptr, sz, new_sz)
+#endif
+#ifndef i_free
+  #define i_free(ptr, sz) c_JOIN(i_allocator, _free)(ptr, sz)
+#endif
+
+#if defined __clang__ && !defined __cplusplus
+  #pragma clang diagnostic push
+  #pragma clang diagnostic warning "-Wall"
+  #pragma clang diagnostic warning "-Wextra"
+  #pragma clang diagnostic warning "-Wpedantic"
+  #pragma clang diagnostic warning "-Wconversion"
+  #pragma clang diagnostic warning "-Wwrite-strings"
+  // ignored
+  #pragma clang diagnostic ignored "-Wmissing-field-initializers"
+#elif defined __GNUC__ && !defined __cplusplus
+  #pragma GCC diagnostic push
+  #pragma GCC diagnostic warning "-Wall"
+  #pragma GCC diagnostic warning "-Wextra"
+  #pragma GCC diagnostic warning "-Wpedantic"
+  #pragma GCC diagnostic warning "-Wconversion"
+  #pragma GCC diagnostic warning "-Wwrite-strings"
+  // ignored
+  #pragma GCC diagnostic ignored "-Wclobbered"
+  #pragma GCC diagnostic ignored "-Wimplicit-fallthrough=3"
+  #pragma GCC diagnostic ignored "-Wstringop-overflow="
+  #pragma GCC diagnostic ignored "-Wmissing-field-initializers"
+#endif
+// ### END_FILE_INCLUDE: linkage.h
+// ### BEGIN_FILE_INCLUDE: types.h
+
+#ifndef STC_TYPES_H_INCLUDED
+#define STC_TYPES_H_INCLUDED
+
+#include <stdint.h>
+#include <stddef.h>
+#include <stdbool.h>
+
+#define c_true(...) __VA_ARGS__
+#define c_false(...)
+
+#define c_declare_rc(C, KEY) c_declare_arc(C, KEY)
+#define c_declare_rc2(SELF, VAL) c_declare_arc2(SELF, VAL)
+#define c_declare_list(C, KEY) _declare_list(C, KEY,)
+#define c_declare_stack(C, KEY) _declare_stack(C, KEY,)
+#define c_declare_vec(C, KEY) _declare_stack(C, KEY,)
+#define c_declare_pqueue(C, KEY) _declare_stack(C, KEY,)
+#define c_declare_queue(C, KEY) _declare_queue(C, KEY,)
+#define c_declare_deque(C, KEY) _declare_queue(C, KEY,)
+#define c_declare_hashmap(C, KEY, VAL) _declare_htable(C, c_true, c_false, KEY, VAL,)
+#define c_declare_hashset(C, KEY) _declare_htable(C, c_false, c_true, KEY, KEY,)
+#define c_declare_sortedmap(C, KEY, VAL) _declare_aatree(C, c_true, c_false, KEY, VAL,)
+#define c_declare_sortedset(C, KEY) _declare_aatree(C, c_false, c_true, KEY, KEY,)
+
+#define c_declare_list_aux(C, KEY, AUX) _declare_list(C, KEY, AUX aux;)
+#define c_declare_stack_aux(C, KEY, AUX) _declare_stack(C, KEY, AUX aux;)
+#define c_declare_vec_aux(C, KEY, AUX) _declare_stack(C, KEY, AUX aux;)
+#define c_declare_pqueue_aux(C, KEY, AUX) _declare_stack(C, KEY, AUX aux;)
+#define c_declare_queue_aux(C, KEY, AUX) _declare_queue(C, KEY, AUX aux;)
+#define c_declare_deque_aux(C, KEY, AUX) _declare_queue(C, KEY, AUX aux;)
+#define c_declare_hashmap_aux(C, KEY, VAL) _declare_htable(C, c_true, c_false, KEY, VAL, AUX aux;)
+#define c_declare_hashset_aux(C, KEY) _declare_htable(C, c_false, c_true, KEY, KEY, AUX aux;)
+#define c_declare_sortedmap_aux(C, KEY, VAL) _declare_aatree(C, c_true, c_false, KEY, VAL, AUX aux;)
+#define c_declare_sortedset_aux(C, KEY) _declare_aatree(C, c_false, c_true, KEY, KEY, AUX aux;)
+
+typedef struct { uint32_t state, codep; } cutf8_decode_t;
+
+// csview : string view, non-zero terminated
+typedef const char csview_value;
+typedef struct csview {
+    csview_value* buf;
+    ptrdiff_t size;
+} csview;
+
+typedef union {
+    struct { csview chr; csview_value* end; cutf8_decode_t dec; } u8;
+    csview chr;
+    csview_value* ref;
+} csview_iter;
+
+#define c_sv(...) c_MACRO_OVERLOAD(c_sv, __VA_ARGS__)
+#define c_sv_1(STRLIT) c_sv_2(STRLIT, c_litstrlen(STRLIT))
+#define c_sv_2(str, n) (c_literal(csview){str, n})
+#define c_svfmt "%.*s"
+#define c_svarg(sv) (int)(sv).size, (sv).buf // printf(c_svfmt "\n", c_svarg(sv));
+
+// csviewz : string view, zero-terminated
+typedef csview_value csviewz_value;
+typedef struct csviewz {
+    csviewz_value* str;
+    ptrdiff_t size;
+} csviewz;
+
+typedef union {
+    struct { csview chr; cutf8_decode_t dec; } u8;
+    csview chr;
+    csviewz_value* ref;
+} csviewz_iter;
+
+#define c_zv(literal) (c_literal(csviewz){literal, c_litstrlen(literal)})
+
+typedef csviewz zsview;             // [deprecated]
+typedef csviewz_value zsview_value; // [deprecated]
+typedef csviewz_iter zsview_iter;   // [deprecated]
+
+// cstr : zero-terminated owning string (short string optimized - sso)
+typedef char cstr_value;
+typedef struct { cstr_value* data; intptr_t size, cap; } cstr_buf;
+typedef union cstr {
+    struct { cstr_value data[ sizeof(cstr_buf) - 1 ]; uint8_t size; } sml;
+    struct { cstr_value* data; uintptr_t size; uintptr_t ncap; } lon;
+} cstr;
+
+typedef union {
+    struct { csview chr; cutf8_decode_t dec; } u8;
+    csview chr; // utf8 character/codepoint
+    const cstr_value* ref;
+} cstr_iter;
+
+// non-owning char pointer
+typedef const char* cstr_raw;
+#define cstr_raw_cmp(x, y) strcmp(*(x), *(y))
+#define cstr_raw_eq(x, y)  (cstr_raw_cmp(x, y) == 0)
+#define cstr_raw_hash(vp)  c_hash_str(*(vp))
+
+
+#define c_declare_arc(SELF, VAL) \
+    typedef VAL SELF##_value; \
+    typedef struct SELF##_ctrl SELF##_ctrl; \
+\
+    typedef union SELF { \
+        SELF##_value* get; \
+        SELF##_ctrl* ctrl; \
+    } SELF
+
+#define c_declare_arc2(SELF, VAL) \
+    typedef VAL SELF##_value; \
+    typedef struct SELF##_ctrl SELF##_ctrl; \
+\
+    typedef struct SELF { \
+        SELF##_value* get; \
+        SELF##_ctrl* ctrl2; \
+    } SELF
+
+#define c_declare_box(SELF, VAL) \
+    typedef VAL SELF##_value; \
+\
+    typedef struct SELF { \
+        SELF##_value* get; \
+    } SELF
+
+#define _declare_queue(SELF, VAL, AUXDEF) \
+    typedef VAL SELF##_value; \
+\
+    typedef struct SELF { \
+        SELF##_value *cbuf; \
+        ptrdiff_t start, end, capmask; \
+        AUXDEF \
+    } SELF; \
+\
+    typedef struct SELF##_iter { \
+        SELF##_value *ref; \
+        ptrdiff_t pos; \
+        const SELF* _s; \
+    } SELF##_iter
+
+#define _declare_inplace_queue(SELF, VAL, CAP, AUXDEF) \
+    typedef VAL SELF##_value; \
+    typedef struct SELF { ptrdiff_t start, end; SELF##_value cbuf[CAP]; AUXDEF } SELF; \
+    typedef struct SELF##_iter { SELF##_value *ref; ptrdiff_t pos; const SELF* _s; } SELF##_iter
+
+#define _declare_list(SELF, VAL, AUXDEF) \
+    typedef VAL SELF##_value; \
+    typedef struct SELF##_node SELF##_node; \
+\
+    typedef struct SELF##_iter { \
+        SELF##_value *ref; \
+        SELF##_node *const *_last, *prev; \
+    } SELF##_iter; \
+\
+    typedef struct SELF { \
+        SELF##_node *last; \
+        AUXDEF \
+    } SELF
+
+#define _declare_htable(SELF, MAP_ONLY, SET_ONLY, KEY, VAL, AUXDEF) \
+    typedef KEY SELF##_key; \
+    typedef VAL SELF##_mapped; \
+\
+    typedef SET_ONLY( SELF##_key ) \
+            MAP_ONLY( struct SELF##_value ) \
+    SELF##_value, SELF##_entry; \
+\
+    typedef struct SELF##_result { \
+        SELF##_value *ref; \
+        size_t idx; \
+        bool inserted; \
+        uint8_t hashx; \
+        uint16_t dist; \
+    } SELF##_result; \
+\
+    typedef struct SELF##_iter { \
+        SELF##_value *ref, *_end; \
+        struct hmap_meta *_mref; \
+    } SELF##_iter; \
+\
+    typedef struct SELF { \
+        SELF##_value* table; \
+        struct hmap_meta* meta; \
+        ptrdiff_t size, bucket_count; \
+        AUXDEF \
+    } SELF
+
+#define _declare_aatree(SELF, MAP_ONLY, SET_ONLY, KEY, VAL, AUXDEF) \
+    typedef KEY SELF##_key; \
+    typedef VAL SELF##_mapped; \
+    typedef struct SELF##_node SELF##_node; \
+\
+    typedef SET_ONLY( SELF##_key ) \
+            MAP_ONLY( struct SELF##_value ) \
+    SELF##_value, SELF##_entry; \
+\
+    typedef struct SELF##_result { \
+        SELF##_value *ref; \
+        bool inserted; \
+    } SELF##_result; \
+\
+    typedef struct SELF##_iter { \
+        SELF##_value *ref; \
+        SELF##_node *_d; \
+        int _top; \
+        int32_t _tn, _st[36]; \
+    } SELF##_iter; \
+\
+    typedef struct SELF { \
+        SELF##_node *nodes; \
+        int32_t root, disp, head, size, capacity; \
+        AUXDEF \
+    } SELF
+
+#define _declare_inplace_stack(SELF, VAL, CAP, AUXDEF) \
+    typedef VAL SELF##_value; \
+    typedef struct SELF##_iter { SELF##_value *ref, *end; } SELF##_iter; \
+    typedef struct SELF { ptrdiff_t size; SELF##_value data[CAP]; AUXDEF } SELF
+
+#define _declare_stack(SELF, VAL, AUXDEF) \
+    typedef VAL SELF##_value; \
+    typedef struct SELF##_iter { SELF##_value *ref, *end; } SELF##_iter; \
+    typedef struct SELF { SELF##_value *data; ptrdiff_t size, capacity; AUXDEF } SELF
+
+#endif // STC_TYPES_H_INCLUDED
+// ### END_FILE_INCLUDE: types.h
+
+#ifndef STC_VEC_H_INCLUDED
+#define STC_VEC_H_INCLUDED
+// ### BEGIN_FILE_INCLUDE: common.h
+#ifndef STC_COMMON_H_INCLUDED
+#define STC_COMMON_H_INCLUDED
+
+#ifdef _MSC_VER
+    #pragma warning(disable: 4116 4996) // unnamed type definition in parentheses
+#endif
+#include <inttypes.h>
+#include <stddef.h>
+#include <stdbool.h>
+#include <string.h>
+#include <assert.h>
+
+#ifndef ISIZE_MAX
+    typedef ptrdiff_t   isize_t;
+    #define ISIZE_MIN   PTRDIFF_MIN
+    #define ISIZE_MAX   PTRDIFF_MAX
+#endif
+#if defined __GNUC__ || defined __clang__ || defined __TINYC__ || \
+    defined __cplusplus || _MSC_FULL_VER >= 193933428
+    #define STC_HAS_TYPEOF
+#endif
+#if defined __GNUC__
+  #define c_GNUATTR(...) __attribute__((__VA_ARGS__))
+#else
+  #define c_GNUATTR(...)
+#endif
+#define STC_INLINE static inline c_GNUATTR(unused)
+
+#define c_ZI PRIiPTR
+#define c_ZU PRIuPTR
+#define c_NPOS INTPTR_MAX
+
+// Macro overloading feature support
+#define c_MACRO_OVERLOAD(name, ...) \
+    c_JOIN(name ## _,c_NUMARGS(__VA_ARGS__))(__VA_ARGS__)
+#define c_JOIN0(a, b) a ## b
+#define c_JOIN(a, b) c_JOIN0(a, b)
+#define c_NUMARGS(...) _c_APPLY_ARG_N((__VA_ARGS__, _c_RSEQ_N))
+#define _c_APPLY_ARG_N(args) _c_ARG_N args
+#define _c_RSEQ_N 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1,
+#define _c_ARG_N(_1,_2,_3,_4,_5,_6,_7,_8,_9,_10,_11,_12,_13,_14,_15,_16,_17,_18,_19,_20,N,...) N
+
+// Saturated overloading
+// #define foo(...) foo_I(__VA_ARGS__, c_COMMA_N(foo_3), c_COMMA_N(foo_2), c_COMMA_N(foo_1),)(__VA_ARGS__)
+// #define foo_I(a,b,c, n, ...) c_TUPLE_AT_1(n, foo_n,)
+#define c_TUPLE_AT_1(x,y,...) y
+#define c_COMMA_N(x) ,x
+#define c_EXPAND(...) __VA_ARGS__
+
+// Select arg, e.g. for #define i_type A,B then c_GETARG(2, i_type) is B
+#define c_GETARG(N, ...) c_ARG_##N(__VA_ARGS__,)
+#define c_ARG_1(a, ...) a
+#define c_ARG_2(a, b, ...) b
+#define c_ARG_3(a, b, c, ...) c
+#define c_ARG_4(a, b, c, d, ...) d
+
+#define _i_new_n(T, n) ((T*)i_malloc((n)*c_sizeof(T)))
+#define _i_realloc_n(ptr, old_n, n) i_realloc((ptr), (old_n)*c_sizeof *(ptr), (n)*c_sizeof *(ptr))
+#define _i_free_n(ptr, n) i_free((ptr), (n)*c_sizeof *(ptr))
+
+#ifndef __cplusplus
+    #define c_new(T, ...) ((T*)c_safe_memcpy(c_malloc(c_sizeof(T)), ((T[]){__VA_ARGS__}), c_sizeof(T)))
+    #define c_literal(T) (T)
+    #define c_literal_count(T, ...) (sizeof((T[])__VA_ARGS__) / sizeof(T))
+    #define c_make_array(T, ...) ((T[])__VA_ARGS__)
+    #define c_make_array2d(T, N, ...) ((T[][N])__VA_ARGS__)
+    #define c_const_arr_ref(T, name) T const* name
+    #define STC_EXTERN extern
+    #define c_typeof(x) __typeof__(x)
+    #define c_static_assert(expr)   (void)sizeof(int[(expr) ? 1 : -1])
+    #define c_safe_cast(T, From, x) ((T)(1 ? (x) : (From){0}))
+#else // C++
+    #include <new>
+    #include <array>
+    #include <initializer_list>
+    #define c_new(T, ...) new (c_malloc(c_sizeof(T))) T(__VA_ARGS__)
+    template <typename _Ty> struct _ArgType { using type = _Ty; };
+    #define c_literal(T) _ArgType<T>::type
+    #define c_literal_count(T, ...) std::initializer_list<T>__VA_ARGS__.size()
+    template <typename _Ty, int _M, int _N> struct _c_Array { _Ty data[_M][_N]; };
+    #define c_make_array(T, ...) _c_Array<T, 1, c_literal_count(T, __VA_ARGS__)>{{__VA_ARGS__}}.data[0]
+    #define c_make_array2d(T, N, ...) _c_Array<T, c_literal_count(T[N], __VA_ARGS__), N>{__VA_ARGS__}.data
+    #define c_const_arr_ref(T, name) T const (&name)[]
+    #define STC_EXTERN extern "C"
+    #define c_typeof(x) std::remove_reference_t<decltype((x))>
+    #define c_static_assert(expr) (void)0
+    #define c_safe_cast(T, From, x) reinterpret_cast<T>(static_cast<From>(x))
+#endif
+
+#ifdef STC_ALLOCATOR
+    #define c_malloc(sz) c_JOIN(STC_ALLOCATOR, _malloc)(sz)
+    #define c_calloc(n, sz) c_JOIN(STC_ALLOCATOR, _calloc)(n, sz) // Not required, not used by STC
+    #define c_realloc(p, old_sz, sz) c_JOIN(STC_ALLOCATOR, _realloc)(p, old_sz, sz)
+    #define c_free(p, sz) c_JOIN(STC_ALLOCATOR, _free)(p, sz)
+#else
+    #define c_malloc(sz) malloc(c_i2u_cast(sz))
+    #define c_calloc(n, sz) calloc(c_i2u_cast(n), c_i2u_cast(sz))
+    #define c_realloc(ptr, old_sz, sz) realloc(ptr, c_i2u_cast(1 ? (sz) : (old_sz)))
+    #define c_free(ptr, sz) ((void)(sz), free(ptr))
+#endif
+
+#define c_new_n(T, n) ((T*)c_malloc((n)*c_sizeof(T)))
+#define c_free_n(ptr, n) c_free(ptr, (n)*c_sizeof *(ptr))
+#define c_free_obj(ptr) c_free_n(ptr, 1)
+#define c_realloc_n(ptr, old_n, n) c_realloc(ptr, (old_n)*c_sizeof *(ptr), (n)*c_sizeof *(ptr))
+#define c_delete_n(T, ptr, n) do { \
+    T* _tp = ptr; isize_t _n = n, _i = _n; \
+    while (_i--) T##_drop((_tp + _i)); \
+    c_free(_tp, _n*c_sizeof(T)); \
+} while (0)
+
+#if defined STC_NDEBUG || defined NDEBUG
+    #define c_assert(expr)      (void)sizeof(expr)
+#else
+    #define c_assert(expr)      assert(expr)
+#endif
+#define c_container_of(p, C, m) ((C*)((char*)(1 ? (p) : &((C*)0)->m) - offsetof(C, m)))
+#define c_countof(a)            (isize_t)(sizeof(a)/sizeof 0[a])
+#define c_as_mut(Tp, p)         ((Tp)(1 ? (p) : (Tp)0))
+
+// expect signed ints to/from these (use with gcc -Wconversion)
+#define c_sizeof                (isize_t)sizeof
+#define c_strlen(s)             (isize_t)strlen(s)
+#define c_strncmp(a, b, ilen)   strncmp(a, b, c_i2u_cast(ilen))
+#define c_memcpy(d, s, ilen)    memcpy(d, s, c_i2u_cast(ilen))
+#define c_memmove(d, s, ilen)   memmove(d, s, c_i2u_cast(ilen))
+#define c_memset(d, val, ilen)  memset(d, val, c_i2u_cast(ilen))
+#define c_memcmp(a, b, ilen)    memcmp(a, b, c_i2u_cast(ilen))
+// library internal, but may be useful in user code:
+#define c_u2i_cast(u)           (isize_t)(1 ? (u) : (size_t)1) // warns if u is signed
+#define c_i2u_cast(i)           (size_t)(1 ? (i) : -1)         // warns if i is unsigned
+#define c_uless(a, b)           ((size_t)(a) < (size_t)(b))
+#define c_litstrlen(literal)    (c_sizeof("" literal) - 1)
+
+// x, y are i_keyraw* type, which defaults to i_key*. vp is i_key* type.
+#define c_memcmp_eq(x, y)       (memcmp(x, y, sizeof *(x)) == 0)
+#define c_default_eq(x, y)      (*(x) == *(y))
+#define c_default_less(x, y)    (*(x) < *(y))
+#define c_default_cmp(x, y)     (c_default_less(y, x) - c_default_less(x, y))
+#define c_default_hash(vp)      c_hash_n(vp, sizeof *(vp))
+#define c_default_clone(v)      (v)
+#define c_default_toraw(vp)     (*(vp))
+#define c_default_drop(vp)      ((void) (vp))
+
+#define c_newtype(name, ValType) typedef struct { ValType val; } name
+
+// Control block macros
+
+// [deprecated]:
+#define c_init(...) c_make(__VA_ARGS__)
+#define c_arraylen(a) c_countof(a)
+#define c_const_cast(Tp, p) c_as_mut(Tp, p)
+// End [deprecated]
+
+// New:
+#define c_each(...) c_MACRO_OVERLOAD(c_each, __VA_ARGS__)
+#define c_each_3(it, C, cnt) \
+    C##_iter it = C##_begin(&cnt); it.ref; C##_next(&it)
+#define c_each_4(it, C, start, end) \
+    _c_each(it, C, start, (end).ref, _)
+
+#define c_each_ref(v, C, cnt) \
+    C##_value *v, **v##_r_ = &v; v##_r_; v##_r_ = NULL) \
+    for (C##_iter v##_itr_ = C##_begin(&cnt); (v = v##_itr_.ref); C##_next(&v##_itr_)
+
+#define c_each_n(...) c_MACRO_OVERLOAD(c_each_n, __VA_ARGS__)
+#define c_each_n_3(it, C, cnt) c_each_n_4(it, C, cnt, INTPTR_MAX)
+#define c_each_n_4(it, C, cnt, n) \
+    struct {C##_iter iter; C##_value* ref; isize_t size, index;} \
+    it = {.iter=C##_begin(&cnt), .size=n}; (it.ref = it.iter.ref) && it.index < it.size; C##_next(&it.iter), ++it.index
+
+#define c_each_reverse(...) c_MACRO_OVERLOAD(c_each_reverse, __VA_ARGS__)
+#define c_each_reverse_3(it, C, cnt) /* works for stack, vec, queue, deque */ \
+    C##_iter it = C##_rbegin(&cnt); it.ref; C##_rnext(&it)
+#define c_each_reverse_4(it, C, start, end) \
+    _c_each(it, C, start, (end).ref, _r)
+
+#define _c_each(it, C, start, endref, rev) /* private */ \
+    C##_iter it = (start), *_endref_##it = c_safe_cast(C##_iter*, C##_value*, endref) \
+         ; it.ref != (C##_value*)_endref_##it; C##rev##next(&it)
+
+#define c_each_kv(...) c_MACRO_OVERLOAD(c_each_kv, __VA_ARGS__)
+#define c_each_kv_4(key, val, C, cnt) /* structured binding for maps */ \
+    _c_each_kv(key, val, C, C##_begin(&cnt), NULL)
+#define c_each_kv_5(key, val, C, start, end) \
+    _c_each_kv(key, val, C, start, (end).ref)
+
+#define _c_each_kv(key, val, C, start, endref) /* private */ \
+    const C##_key *key, **key##_r_ = &key; key##_r_; ) \
+    for (C##_mapped *val; key##_r_; key##_r_ = NULL) \
+    for (C##_iter _it_##key = start, *_endref_##key = c_safe_cast(C##_iter*, C##_value*, endref); \
+         _it_##key.ref != (C##_value*)_endref_##key && (key = &_it_##key.ref->first, val = &_it_##key.ref->second); \
+         C##_next(&_it_##key)
+
+#define c_each_item(it, T, ...) \
+    struct { c_const_arr_ref(T, _ref); T* ref; int size, index; } \
+    it = {._ref=c_make_array(T, __VA_ARGS__), .ref = (T*)it._ref, .size=(int)c_literal_count(T, __VA_ARGS__)} \
+    ; it.index < it.size ; ++it.ref, ++it.index
+
+// c_range, c_range32: python-like int range iteration
+#define c_range_t(...) c_MACRO_OVERLOAD(c_range_t, __VA_ARGS__)
+#define c_range_t_3(T, i, stop) c_range_t_4(T, i, 0, stop)
+#define c_range_t_4(T, i, start, stop) \
+    T i=start, _c_end_##i=stop; i < _c_end_##i; ++i
+#define c_range_t_5(T, i, start, stop, step) \
+    T i=start, _c_inc_##i=step, _c_end_##i=(stop) - (_c_inc_##i > 0) \
+    ; (_c_inc_##i > 0) == (i <= _c_end_##i) ; i += _c_inc_##i
+
+#define c_range(...) c_MACRO_OVERLOAD(c_range, __VA_ARGS__)
+#define c_range_1(stop) c_range_t_4(isize_t, _c_i1, 0, stop)
+#define c_range_2(i, stop) c_range_t_4(isize_t, i, 0, stop)
+#define c_range_3(i, start, stop) c_range_t_4(isize_t, i, start, stop)
+#define c_range_4(i, start, stop, step) c_range_t_5(isize_t, i, start, stop, step)
+
+#define c_range32(...) c_MACRO_OVERLOAD(c_range32, __VA_ARGS__)
+#define c_range32_2(i, stop) c_range_t_4(int32_t, i, 0, stop)
+#define c_range32_3(i, start, stop) c_range_t_4(int32_t, i, start, stop)
+#define c_range32_4(i, start, stop, step) c_range_t_5(int32_t, i, start, stop, step)
+
+// make container from a literal list
+#define c_make(C, ...) \
+    C##_from_n(c_make_array(C##_raw, __VA_ARGS__), c_literal_count(C##_raw, __VA_ARGS__))
+
+// put multiple raw-type elements from a literal list into a container
+#define c_put_items(C, cnt, ...) \
+    C##_put_n(cnt, c_make_array(C##_raw, __VA_ARGS__), c_literal_count(C##_raw, __VA_ARGS__))
+
+// drop multiple containers of same type
+#define c_drop(C, ...) \
+    do { for (c_each_item(_c_i2, C*, {__VA_ARGS__})) C##_drop(*_c_i2.ref); } while(0)
+
+// RAII scopes
+#define c_defer(...) \
+    for (int _c_i3 = 0; _c_i3++ == 0; __VA_ARGS__)
+
+#define c_with(...) c_MACRO_OVERLOAD(c_with, __VA_ARGS__)
+#define c_with_2(init, deinit) \
+    for (int _c_i4 = 0; _c_i4 == 0; ) for (init; _c_i4++ == 0; deinit)
+#define c_with_3(init, condition, deinit) \
+    for (int _c_i5 = 0; _c_i5 == 0; ) for (init; _c_i5++ == 0 && (condition); deinit)
+
+// General functions
+
+STC_INLINE void* c_safe_memcpy(void* dst, const void* src, isize_t size)
+    { return dst ? memcpy(dst, src, (size_t)size) : NULL; }
+
+#if INTPTR_MAX == INT64_MAX
+    #define FNV_BASIS 0xcbf29ce484222325
+    #define FNV_PRIME 0x00000100000001b3
+#else
+    #define FNV_BASIS 0x811c9dc5
+    #define FNV_PRIME 0x01000193
+#endif
+
+STC_INLINE size_t c_basehash_n(const void* key, isize_t len) {
+    const uint8_t* msg = (const uint8_t*)key;
+    size_t h = FNV_BASIS, block = 0;
+
+    while (len >= c_sizeof h) {
+        memcpy(&block, msg, sizeof h);
+        h ^= block;
+        h *= FNV_PRIME;
+        msg += c_sizeof h;
+        len -= c_sizeof h;
+    }
+    while (len--) {
+        h ^= *(msg++);
+        h *= FNV_PRIME;
+    }
+    return h;
+}
+
+STC_INLINE size_t c_hash_n(const void* key, isize_t len) {
+    uint64_t b8; uint32_t b4;
+    switch (len) {
+        case 8: memcpy(&b8, key, 8); return (size_t)(b8 * 0xc6a4a7935bd1e99d);
+        case 4: memcpy(&b4, key, 4); return b4 * FNV_BASIS;
+        default: return c_basehash_n(key, len);
+    }
+}
+
+STC_INLINE size_t c_hash_str(const char *str) {
+    const uint8_t* msg = (const uint8_t*)str;
+    size_t h = FNV_BASIS;
+    while (*msg) {
+        h ^= *(msg++);
+        h *= FNV_PRIME;
+    }
+    return h;
+}
+
+#define c_hash_mix(...) /* non-commutative hash combine */ \
+    c_hash_mix_n(c_make_array(size_t, {__VA_ARGS__}), c_literal_count(size_t, {__VA_ARGS__}))
+
+STC_INLINE size_t c_hash_mix_n(size_t h[], isize_t n) {
+    for (isize_t i = 1; i < n; ++i) h[0] += h[0] ^ h[i];
+    return h[0];
+}
+
+// generic typesafe swap
+#ifdef STC_HAS_TYPEOF
+#define c_swap(xp, yp) do { \
+    c_typeof(xp) _xp = (xp), _yp = (yp); \
+    c_typeof(0[xp]) _tv = *_xp; *_xp = *_yp; *_yp = _tv; \
+} while (0)
+#else
+#define c_swap(xp, yp) do { \
+    (void)sizeof((xp) == (yp)); \
+    char _tv[sizeof *(xp)]; \
+    void *_xp = xp, *_yp = yp; \
+    memcpy(_tv, _xp, sizeof _tv); \
+    memcpy(_xp, _yp, sizeof _tv); \
+    memcpy(_yp, _tv, sizeof _tv); \
+} while (0)
+#endif
+
+// get next power of two >= n
+STC_INLINE isize_t c_next_pow2(isize_t n) {
+    n--;
+    n |= n >> 1, n |= n >> 2;
+    n |= n >> 4, n |= n >> 8;
+    n |= n >> 16;
+    #if INTPTR_MAX == INT64_MAX
+    n |= n >> 32;
+    #endif
+    return n + 1;
+}
+
+STC_INLINE char* c_strnstrn(const char *str, isize_t slen, const char *needle, isize_t nlen) {
+    if (nlen == 0) return (char *)str;
+    if (nlen > slen) return NULL;
+    slen -= nlen;
+    do {
+        if (*str == *needle && !c_memcmp(str, needle, nlen))
+            return (char *)str;
+        ++str;
+    } while (slen--);
+    return NULL;
+}
+#endif // STC_COMMON_H_INCLUDED
+// ### END_FILE_INCLUDE: common.h
+#include <stdlib.h>
+
+#define _it2_ptr(it1, it2) (it1.ref && !it2.ref ? it1.end : it2.ref)
+#define _it_ptr(it) (it.ref ? it.ref : it.end)
+#endif // STC_VEC_H_INCLUDED
+
+#ifndef _i_prefix
+  #define _i_prefix vec_
+#endif
+// ### BEGIN_FILE_INCLUDE: template.h
+// IWYU pragma: private
+#ifndef _i_template
+#define _i_template
+
+#ifndef STC_TEMPLATE_H_INCLUDED
+#define STC_TEMPLATE_H_INCLUDED
+
+  #define _c_MEMB(name) c_JOIN(Self, name)
+  #define _c_DEFTYPES(macro, SELF, ...) macro(SELF, __VA_ARGS__)
+  #define _m_value _c_MEMB(_value)
+  #define _m_key _c_MEMB(_key)
+  #define _m_mapped _c_MEMB(_mapped)
+  #define _m_rmapped _c_MEMB(_rmapped)
+  #define _m_raw _c_MEMB(_raw)
+  #define _m_keyraw _c_MEMB(_keyraw)
+  #define _m_iter _c_MEMB(_iter)
+  #define _m_result _c_MEMB(_result)
+  #define _m_node _c_MEMB(_node)
+
+  #define c_HAS_TRAIT(flag)  ((i_traits) & (flag))
+  #define c_declared      (1<<0)
+  #define c_no_atomic     (1<<1)
+  #define c_use_arc2      (1<<2)
+  #define c_use_rc2       c_use_arc2
+  #define c_no_clone      (1<<3)
+  #define c_use_eq        (1<<4)
+  #define c_use_cmp       (1<<5)
+  #define c_use_compare   (c_use_cmp | c_use_eq)
+  
+  #define c_use_serde     (1<<6)
+  #define c_serde_key     (1<<7)
+  #define c_serde_val     (1<<8)
+  #define c_serde_kv      (c_serde_key | c_serde_val)
+  #define c_compare_key   (1<<10)
+  #define c_class_key     (1<<11)
+  #define c_class_val     (1<<12)
+  #define c_pro_key       (1<<13)
+  #define c_pro_val       (1<<14)
+  #define c_pro_kv        (c_pro_key | c_pro_val)
+#endif
+
+#ifdef i_opt       // [deprecated]
+  #define i_traits i_opt
+#endif
+#if defined T && !defined i_type
+  #define i_type T
+#endif
+#if defined i_type && c_NUMARGS(i_type) > 1
+  #define Self c_GETARG(1, i_type)
+  #define i_key c_GETARG(2, i_type)
+  #ifdef _i_is_map
+    #define i_val c_GETARG(3, i_type)
+    #if c_NUMARGS(i_type) >= 4
+      #define i_traits c_GETARG(4, i_type)+0
+      #if c_NUMARGS(i_type) == 5
+        #undef i_allocator
+        #define i_allocator c_GETARG(5, i_type)
+        #if defined i_aux
+          #define _i_aux_alloc
+        #endif
+      #endif
+    #endif
+  #elif c_NUMARGS(i_type) >= 3
+    #define i_traits c_GETARG(3, i_type)+0
+    #if c_NUMARGS(i_type) == 4
+      #if c_GETARG(4, i_type) > 0
+        #define i_capacity c_GETARG(4, i_type)
+      #else
+        #undef i_allocator
+        #define i_allocator c_GETARG(4, i_type)
+        #if defined i_aux
+          #define _i_aux_alloc // i.e creating a new container instance requires .aux to be initialized with an allocator!s
+        #endif
+      #endif
+    #endif
+  #endif
+#elif !defined Self && defined i_type
+  #define Self i_type
+#elif !defined Self
+  #define Self c_JOIN(_i_prefix, i_tag)
+#endif
+
+#if defined i_aux
+  #define _i_aux_def i_aux aux;
+#else
+  #define _i_aux_def
+#endif
+
+#if c_HAS_TRAIT(c_serde_key) || (c_HAS_TRAIT(c_use_serde) && c_HAS_TRAIT(c_pro_key | c_class_key))
+  #define i_serde_key i_key
+#endif
+#if c_HAS_TRAIT(c_serde_val) || (c_HAS_TRAIT(c_use_serde) && c_HAS_TRAIT(c_pro_val | c_class_val))
+  #define i_serde_val i_val
+#endif
+#if c_HAS_TRAIT(c_declared)
+  #define i_declared
+#endif
+#if c_HAS_TRAIT(c_use_cmp)
+  #define i_use_cmp
+#endif
+#if c_HAS_TRAIT(c_use_eq)
+  #define i_use_eq
+#endif
+#if c_HAS_TRAIT(c_no_clone) || defined _i_is_arc
+  #define i_no_clone
+#endif
+#if c_HAS_TRAIT(c_class_key)
+  #define i_class_key i_key
+#endif
+#if c_HAS_TRAIT(c_class_val)
+  #define i_class_val i_val
+#endif
+#if c_HAS_TRAIT(c_compare_key)
+  #define i_compare_key i_key
+  #define i_use_cmp
+  #define i_use_eq
+#endif
+#if c_HAS_TRAIT(c_pro_key)
+  #define i_pro_key i_key
+#endif
+#if c_HAS_TRAIT(c_pro_val)
+  #define i_pro_val i_val
+#endif
+
+#if defined i_pro_key
+  #define i_class_key i_pro_key
+  #define i_compare_key c_JOIN(i_pro_key, _raw)
+#endif
+
+#if defined i_compare_key
+  #define i_keyraw i_compare_key
+#elif defined i_class_key && !defined i_keyraw
+  // Also bind comparisons functions when c_class_key is specified.
+  #define i_compare_key i_key
+#elif defined i_keyraw && !defined i_keyfrom
+  // Define _i_no_put when i_keyfrom is not explicitly defined and i_keyraw is.
+  // In this case, i_keytoraw needs to be defined (may be done later in this file).
+  #define _i_no_put
+#endif
+
+// Bind to i_key "class members": _clone, _drop, _from and _toraw (when conditions are met).
+#if defined i_class_key
+  #ifndef i_key
+    #define i_key i_class_key
+  #endif
+  #if !defined i_keyclone && !defined i_no_clone
+    #define i_keyclone c_JOIN(i_class_key, _clone)
+  #endif
+  #ifndef i_keydrop
+    #define i_keydrop c_JOIN(i_class_key, _drop)
+  #endif
+  #if !defined i_keyfrom && defined i_keyraw
+    #define i_keyfrom c_JOIN(i_class_key, _from)
+  #endif
+  #if !defined i_keytoraw && defined i_keyraw
+    #define i_keytoraw c_JOIN(i_class_key, _toraw)
+  #endif
+#endif
+
+// Define when container has support for sorting (cmp) and linear search (eq)
+#if defined i_use_cmp || defined i_cmp || defined i_less || defined _i_sorted
+  #define _i_has_cmp
+#endif
+#if defined i_use_eq || defined i_eq || defined i_hash || defined _i_hasher
+  #define _i_has_eq
+#endif
+
+// Bind to i_compare_key "class members": _cmp, _eq and _hash (when conditions are met).
+#if defined i_compare_key
+  #if !(defined i_cmp || defined i_less) && defined _i_has_cmp
+    #define i_cmp c_JOIN(i_compare_key, _cmp)
+  #endif
+  #if !defined i_eq && defined _i_has_eq
+    #define i_eq c_JOIN(i_compare_key, _eq)
+  #endif
+  #if !(defined i_hash || defined i_no_hash)
+    #define i_hash c_JOIN(i_compare_key, _hash)
+  #endif
+#endif
+
+#if !defined i_key
+  #error "No i_key defined"
+#elif defined i_keyraw && !(c_HAS_TRAIT(c_compare_key) || defined i_keytoraw)
+  #error "If i_compare_key / i_keyraw is defined, i_keytoraw must be defined too"
+#elif !defined i_no_clone && (defined i_keyclone ^ defined i_keydrop)
+  #error "Both i_keyclone and i_keydrop must be defined, if any (unless i_no_clone defined)."
+#elif defined i_from || defined i_drop
+  #error "i_from / i_drop not supported. Use i_keyfrom/i_keydrop"
+#elif defined i_keyto || defined i_valto
+  #error i_keyto / i_valto not supported. Use i_keytoraw / i_valtoraw
+#elif defined i_keyraw && defined i_use_cmp && !defined _i_has_cmp
+  #error "For smap / sset / pqueue, i_cmp or i_less must be defined when i_keyraw is defined."
+#endif
+
+// Fill in missing i_eq, i_less, i_cmp functions with defaults.
+#if !defined i_eq
+  #define i_eq(x, y) *x == *y // works for integral types
+  #define _i_has_default_eq
+#endif
+#if !defined i_less && defined i_cmp
+  #define i_less(x, y) (i_cmp(x, y)) < 0
+#elif !defined i_less
+  #define i_less(x, y) *x < *y // works for integral types
+#endif
+#if !defined i_cmp && defined i_less
+  #define i_cmp(x, y) (i_less(y, x)) - (i_less(x, y))
+#endif
+#if !(defined i_hash || defined i_no_hash)
+  #define i_hash c_default_hash
+#endif
+
+#define _i_no_emplace
+#define _i_is_trivial
+
+#ifndef i_tag
+  #define i_tag i_key
+#endif
+#ifndef i_keyfrom
+  #define i_keyfrom c_default_clone
+#else
+  #undef _i_no_emplace
+#endif
+#ifndef i_keyraw
+  #define i_keyraw i_key
+#endif
+#ifndef i_keytoraw
+  #define i_keytoraw c_default_toraw
+#endif
+#ifndef i_keyclone
+  #define i_keyclone c_default_clone
+#endif
+#ifndef i_keydrop
+  #define i_keydrop c_default_drop
+#else
+  #undef _i_is_trivial
+#endif
+
+#if defined _i_is_map // ---- process hashmap/sortedmap value i_val, ... ----
+
+#if defined i_pro_val
+  #define i_class_val i_pro_val
+  #define i_valraw c_JOIN(i_pro_val, _raw)
+#endif
+
+#ifdef i_class_val
+  #ifndef i_val
+    #define i_val i_class_val
+  #endif
+  #if !defined i_valclone && !defined i_no_clone
+    #define i_valclone c_JOIN(i_class_val, _clone)
+  #endif
+  #ifndef i_valdrop
+    #define i_valdrop c_JOIN(i_class_val, _drop)
+  #endif
+  #if !defined i_valfrom && defined i_valraw
+    #define i_valfrom c_JOIN(i_class_val, _from)
+  #endif
+  #if !defined i_valtoraw && defined i_valraw
+    #define i_valtoraw c_JOIN(i_class_val, _toraw)
+  #endif
+#endif
+
+#ifndef i_val
+  #error "i_val* must be defined for maps"
+#elif defined i_valraw && !defined i_valtoraw
+  #error "If i_valraw is defined, i_valtoraw must be defined too"
+#elif !defined i_no_clone && (defined i_valclone ^ defined i_valdrop)
+  #error "Both i_valclone and i_valdrop must be defined, if any"
+#endif
+
+#ifndef i_valfrom
+  #define i_valfrom c_default_clone
+  #ifdef i_valraw
+    #define _i_no_put
+  #endif
+#else
+  #undef _i_no_emplace
+#endif
+#ifndef i_valraw
+  #define i_valraw i_val
+#endif
+#ifndef i_valtoraw
+  #define i_valtoraw c_default_toraw
+#endif
+#ifndef i_valclone
+  #define i_valclone c_default_clone
+#endif
+#ifndef i_valdrop
+  #define i_valdrop c_default_drop
+#else
+  #undef _i_is_trivial
+#endif
+
+#endif // !_i_is_map
+
+#ifndef i_val
+  #define i_val i_key
+#endif
+#ifndef i_valraw
+  #define i_valraw i_keyraw
+#endif
+#endif // STC_TEMPLATE_H_INCLUDED
+// ### END_FILE_INCLUDE: template.h
+
+#ifndef i_body
+#ifndef i_declared
+   _c_DEFTYPES(_declare_stack, Self, i_key, _i_aux_def);
+#endif
+typedef i_keyraw _m_raw;
+STC_API void            _c_MEMB(_drop)(const Self* cself);
+STC_API void            _c_MEMB(_clear)(Self* self);
+STC_API bool            _c_MEMB(_reserve)(Self* self, isize_t cap);
+STC_API bool            _c_MEMB(_resize)(Self* self, isize_t size, _m_value null);
+STC_API _m_iter         _c_MEMB(_erase_n)(Self* self, isize_t idx, isize_t n);
+STC_API _m_iter         _c_MEMB(_insert_uninit)(Self* self, isize_t idx, isize_t n);
+#if defined _i_has_eq
+STC_API _m_iter         _c_MEMB(_find_in)(const Self* self, _m_iter it1, _m_iter it2, _m_raw raw);
+#endif // _i_has_eq
+
+STC_INLINE isize_t      _c_MEMB(_size)(const Self* self) { return self->size; }
+STC_INLINE isize_t      _c_MEMB(_capacity)(const Self* self) { return self->capacity; }
+STC_INLINE bool         _c_MEMB(_is_empty)(const Self* self) { return !self->size; }
+STC_INLINE _m_raw       _c_MEMB(_value_toraw)(const _m_value* val) { return i_keytoraw(val); }
+STC_INLINE const _m_value*  _c_MEMB(_front)(const Self* self) { return self->data; }
+STC_INLINE _m_value*        _c_MEMB(_front_mut)(Self* self) { return self->data; }
+STC_INLINE const _m_value*  _c_MEMB(_back)(const Self* self) { return &self->data[self->size - 1]; }
+STC_INLINE _m_value*        _c_MEMB(_back_mut)(Self* self) { return &self->data[self->size - 1]; }
+
+STC_INLINE void _c_MEMB(_value_drop)(const Self* self, _m_value* val)
+    { (void)self; i_keydrop(val); }
+
+STC_INLINE Self _c_MEMB(_move)(Self *self) {
+    Self m = *self;
+    self->capacity = self->size = 0;
+    self->data = NULL;
+    return m;
+}
+
+STC_INLINE void _c_MEMB(_take)(Self *self, Self unowned) {
+    _c_MEMB(_drop)(self);
+    *self = unowned;
+}
+
+STC_INLINE _m_value* _c_MEMB(_push)(Self* self, _m_value value) {
+    if (self->size == self->capacity && !_c_MEMB(_reserve)(self, self->size*3/2 + 4))
+        return NULL;
+    _m_value *v = self->data + self->size++;
+    *v = value;
+    return v;
+}
+
+STC_INLINE void      _c_MEMB(_pop)(Self* self)
+                         { c_assert(self->size); _m_value* p = &self->data[--self->size]; i_keydrop(p); }
+STC_INLINE _m_value  _c_MEMB(_pull)(Self* self)
+                         { c_assert(self->size); return self->data[--self->size]; }
+STC_INLINE _m_value* _c_MEMB(_push_back)(Self* self, _m_value value)
+                         { return _c_MEMB(_push)(self, value); }
+STC_INLINE void      _c_MEMB(_pop_back)(Self* self) { _c_MEMB(_pop)(self); }
+
+#ifndef _i_no_put
+    STC_INLINE _m_value* _c_MEMB(_put_n)(Self* self, const _m_raw* raw, isize_t n) {
+        if (self->size + n > _c_MEMB(_capacity)(self) && !_c_MEMB(_reserve)(self, self->size*3/2 + n))
+            return NULL;
+        _m_value* p = &self->data[self->size];
+        self->size += n;
+        for (isize_t i = 0; i < n; ++i, ++raw)
+            p[i] = i_keyfrom((*raw));
+        return p;
+    }
+#endif
+
+#ifndef _i_no_emplace
+    STC_API _m_iter _c_MEMB(_emplace_n)(Self* self, isize_t idx, const _m_raw raw[], isize_t n);
+
+    STC_INLINE _m_value* _c_MEMB(_emplace)(Self* self, _m_raw raw)
+        { return _c_MEMB(_push)(self, i_keyfrom(raw)); }
+
+    STC_INLINE _m_value* _c_MEMB(_emplace_back)(Self* self, _m_raw raw)
+        { return _c_MEMB(_push)(self, i_keyfrom(raw)); }
+
+    STC_INLINE _m_iter _c_MEMB(_emplace_at)(Self* self, _m_iter it, _m_raw raw)
+        { return _c_MEMB(_emplace_n)(self, _it_ptr(it) - self->data, &raw, 1); }
+#endif // !_i_no_emplace
+
+#ifndef i_no_clone
+    STC_API void        _c_MEMB(_copy)(Self* self, const Self* other);
+    STC_API _m_iter     _c_MEMB(_copy_n)(Self* self, isize_t idx, const _m_value arr[], isize_t n);
+    STC_API Self        _c_MEMB(_clone)(Self vec);
+    STC_INLINE _m_value _c_MEMB(_value_clone)(const Self* self, _m_value val)
+                            { (void)self; return i_keyclone(val); }
+#endif // !i_no_clone
+
+#ifndef _i_aux_alloc
+    STC_INLINE Self _c_MEMB(_init)(void)
+        { return c_literal(Self){0}; }
+
+    STC_INLINE Self _c_MEMB(_with_capacity)(isize_t cap)
+        { Self out = {_i_new_n(_m_value, cap), 0, cap}; return out; }
+
+    STC_INLINE Self _c_MEMB(_with_size_uninit)(isize_t size)
+        { Self out = {_i_new_n(_m_value, size), size, size}; return out; }
+
+    STC_INLINE Self _c_MEMB(_with_size)(isize_t size, _m_raw default_raw) {
+        Self out = {_i_new_n(_m_value, size), size, size};
+        while (size) out.data[--size] = i_keyfrom(default_raw);
+        return out;
+    }
+
+    #ifndef _i_no_put
+    STC_INLINE Self _c_MEMB(_from_n)(const _m_raw* raw, isize_t n) {
+        Self out = _c_MEMB(_with_capacity)(n);
+        _c_MEMB(_put_n)(&out, raw, n); return out;
+    }
+    #endif
+#endif
+
+STC_INLINE void _c_MEMB(_shrink_to_fit)(Self* self)
+    { _c_MEMB(_reserve)(self, c_NPOS); }
+
+STC_INLINE _m_iter
+_c_MEMB(_insert_n)(Self* self, const isize_t idx, const _m_value arr[], const isize_t n) {
+    _m_iter it = _c_MEMB(_insert_uninit)(self, idx, n);
+    if (it.ref)
+        c_memcpy(it.ref, arr, n*c_sizeof *arr);
+    return it;
+}
+
+STC_INLINE _m_iter _c_MEMB(_insert_at)(Self* self, _m_iter it, const _m_value value) {
+    return _c_MEMB(_insert_n)(self, _it_ptr(it) - self->data, &value, 1);
+}
+
+STC_INLINE _m_iter _c_MEMB(_erase_at)(Self* self, _m_iter it) {
+    return _c_MEMB(_erase_n)(self, it.ref - self->data, 1);
+}
+
+STC_INLINE _m_iter _c_MEMB(_erase_range)(Self* self, _m_iter i1, _m_iter i2) {
+    return _c_MEMB(_erase_n)(self, i1.ref - self->data, _it2_ptr(i1, i2) - i1.ref);
+}
+
+STC_INLINE const _m_value* _c_MEMB(_at)(const Self* self, const isize_t idx) {
+    c_assert(c_uless(idx, self->size)); return self->data + idx;
+}
+
+STC_INLINE _m_value* _c_MEMB(_at_mut)(Self* self, const isize_t idx) {
+    c_assert(c_uless(idx, self->size)); return self->data + idx;
+}
+
+// iteration
+
+STC_INLINE _m_iter _c_MEMB(_begin)(const Self* self) {
+    _m_iter it = {(_m_value*)self->data, (_m_value*)self->data};
+    if (self->size) it.end += self->size;
+    else it.ref = NULL;
+    return it;
+}
+
+STC_INLINE _m_iter _c_MEMB(_rbegin)(const Self* self) {
+    _m_iter it = {(_m_value*)self->data, (_m_value*)self->data};
+    if (self->size) { it.ref += self->size - 1; it.end -= 1; }
+    else it.ref = NULL;
+    return it;
+}
+
+STC_INLINE _m_iter _c_MEMB(_end)(const Self* self)
+    { (void)self; _m_iter it = {0}; return it; }
+
+STC_INLINE _m_iter _c_MEMB(_rend)(const Self* self)
+    { (void)self; _m_iter it = {0}; return it; }
+
+STC_INLINE void _c_MEMB(_next)(_m_iter* it)
+    { if (++it->ref == it->end) it->ref = NULL; }
+
+STC_INLINE void _c_MEMB(_rnext)(_m_iter* it)
+    { if (--it->ref == it->end) it->ref = NULL; }
+
+STC_INLINE _m_iter _c_MEMB(_advance)(_m_iter it, size_t n) {
+    if ((it.ref += n) >= it.end) it.ref = NULL;
+    return it;
+}
+
+STC_INLINE isize_t _c_MEMB(_index)(const Self* self, _m_iter it)
+    { return (it.ref - self->data); }
+
+STC_INLINE void _c_MEMB(_adjust_end_)(Self* self, isize_t n)
+    { self->size += n; }
+
+#if defined _i_has_eq
+STC_INLINE _m_iter _c_MEMB(_find)(const Self* self, _m_raw raw)
+    { return _c_MEMB(_find_in)(self, _c_MEMB(_begin)(self), _c_MEMB(_end)(self), raw); }
+
+STC_INLINE bool _c_MEMB(_contains)(const Self* self, _m_raw raw)
+    { return _c_MEMB(_find)(self, raw).ref != NULL; }
+
+STC_INLINE bool _c_MEMB(_eq)(const Self* self, const Self* other) {
+#ifdef _i_has_default_eq
+    return c_memcmp(self->data, other->data, self->size*c_sizeof(_m_value)) == 0;
+#else
+    if (self->size != other->size) return false;
+    for (isize_t i = 0; i < self->size; ++i) {
+        const _m_raw _rx = i_keytoraw((self->data+i)), _ry = i_keytoraw((other->data+i));
+        if (!(i_eq((&_rx), (&_ry)))) return false;
+    }
+    return true;
+#endif
+}
+#endif // _i_has_eq
+
+#if c_HAS_TRAIT(c_use_serde | c_serde_key) // serialization support
+// ### BEGIN_FILE_INCLUDE: serialize_seq.h
+// This is part of implementing serialization in C.
+// To be included by non-associative containers..
+// ### BEGIN_FILE_INCLUDE: archive.h
+// This is part of implementing serialization in C.
+#ifndef STC_CSERDE_ARCHIVE_H_
+#define STC_CSERDE_ARCHIVE_H_
+
+// ### BEGIN_FILE_INCLUDE: cstream.h
+#ifndef CSTREAM_H_INCLUDED
+#define CSTREAM_H_INCLUDED
+#include <stdarg.h>
+#include <stdlib.h>
+#include <stdio.h>
+
+typedef struct {
+    FILE* fp; char* data;
+    isize_t size, capacity;
+} cstream;
+
+void    cstream_printf(cstream* self, const char* fmt, ...);
+void    cstream_drop(cstream* self);
+#define cstream_close(self) cstream_drop(self) // alias
+#endif // CSTREAM_H_INCLUDED
+
+#ifdef STC_IMPLEMENT_CSTREAM // ----------------------------------
+
+void cstream_printf(cstream* self, const char* fmt, ...) {
+    va_list args, args2;
+    va_start(args, fmt);
+
+    if (self->fp)
+        vfprintf(self->fp, fmt, args);
+    else {
+        va_copy(args2, args);
+        const int n = vsnprintf(NULL, 0U, fmt, args);
+        if (n < 0) goto done2;
+        const isize_t pos = self->size;
+        self->size += n;
+        if (self->size > self->capacity) {
+            const isize_t cap = self->capacity;
+            self->capacity = self->size + self->capacity/2;
+            self->data = (char *)c_realloc(self->data, cap, self->capacity + 1);
+        }
+        vsnprintf(self->data + pos, (size_t)n + 1, fmt, args2);
+        done2: va_end(args2);
+    }
+    va_end(args);
+}
+
+void cstream_drop(cstream* self) {
+    if (self->fp) fclose(self->fp);
+    else free(self->data);
+}
+#undef i_implement
+#endif // i_implement
+// ### END_FILE_INCLUDE: cstream.h
+
+// used for both ptr->intptr and intptr->ptr
+c_declare_hashmap(cserde_table, intptr_t, intptr_t);
+
+typedef struct { const char *newln, *comma, *space; int indent; } cserde_fmt;
+#define cserde_normal ((const cserde_fmt){"", ", ", " ", 0})
+#define cserde_compact ((const cserde_fmt){"", ",", "", 0})
+#define cserde_pretty ((const cserde_fmt){"\n", ", ", " ", 2})
+
+// construct: cserde_archive ar = {cserde_pretty, {stdout}};
+typedef struct cserde_archive {
+    cserde_fmt fmt;     // INIT required
+    cstream stream;     // defaults to string-stream
+    cserde_table table; // ptr <=> tokpos mapping
+    bool initial;       // at first item in object?
+    int16_t level;      // indent nesting level
+    int next_tokpos;    // index in corresponding jsmn tokens array
+} cserde_archive;
+
+extern void cserde_archive_drop(cserde_archive* ar);
+extern bool _cserde_save_field(const char* name, void** field,
+                               int flag, cserde_archive* ar);
+extern int  _cserde_register_object(void* field, cserde_archive* ar);
+
+#define SRD_NL ar->fmt.newln
+#define SRD_COMMA ar->fmt.comma
+#define SRD_SPACE ar->fmt.space
+#define SRD_IND ar->fmt.indent*ar->level, "" // usage: fprintf(fp, "%*s", SRD_IND)
+#if 1
+  #define PRINT_OBJ_ID() printf("#%d ", ar->next_tokpos)
+#else
+  #define PRINT_OBJ_ID() (void)0
+#endif
+#endif
+// ### END_FILE_INCLUDE: archive.h
+// ### BEGIN_FILE_INCLUDE: reflect.h
+#ifndef STC_REFLECT_H_INCLUDED
+#define STC_REFLECT_H_INCLUDED
+
+// This is the basis for reflection in C, and are used to implement tagged unions
+// and serialization in stc/sys/sumtype.h and stc/c11/serialize.h
+
+
+//#define c_JOIN(a, b) c_JOIN0(a, b)
+//#define c_JOIN0(a, b) a ## b
+//#define c_TUPLE_AT_1(x,y,...) y
+//#define c_EXPAND(...) __VA_ARGS__
+//#define c_NUMARGS(...) _c_APPLY_ARG_N((__VA_ARGS__, _c_RSEQ_N))
+//#define _c_APPLY_ARG_N(args) _c_ARG_N args
+//#define _c_RSEQ_N 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1,
+//#define _c_ARG_N(_1,_2,_3,_4,_5,_6,_7,_8,_9,_10,_11,_12,N,...) N
+
+#define _c_EMPTY()
+#define _c_LOOP_INDIRECTION() _c_LOOP
+#define _c_LOOP_END_1 ,_c_LOOP1
+#define _c_LOOP0(S,fn,x,...) fn c_EXPAND((S, c_EXPAND x)) _c_LOOP_INDIRECTION _c_EMPTY()()(S,fn,__VA_ARGS__)
+#define _c_LOOP1(...)
+#define _c_CHECK(x,...) c_TUPLE_AT_1(__VA_ARGS__,x,)
+#define _c_E0(...) __VA_ARGS__
+#define _c_E1(...) _c_E0(_c_E0(_c_E0(_c_E0(_c_E0(_c_E0(__VA_ARGS__))))))
+#define _c_E2(...) _c_E1(_c_E1(_c_E1(_c_E1(_c_E1(_c_E1(__VA_ARGS__))))))
+#define _c_EVAL(...) _c_E2(_c_E2(_c_E2(__VA_ARGS__))) // currently supports up to 130 pairs of (a, b),
+#define _c_LOOP(S,fn,x,...) _c_CHECK(_c_LOOP0, c_JOIN(_c_LOOP_END_, c_NUMARGS(c_EXPAND x)))(S,fn,x,__VA_ARGS__)
+
+#define c_reflect_each(S, fn, ...) \
+    _c_EVAL(_c_LOOP(S, fn, __VA_ARGS__, (0),))
+
+#define c_const_if(Cond, Then, Else) \
+    _Generic(&(char[1 + !(Cond)]){0}, char(*)[1]: (Then), char(*)[2]: (Else))
+
+#define c_is_type(x, type) \
+    _Generic((x), type: 1, default: 0)
+
+#define c_generic_fmt(x) _Generic ((x), \
+    _Bool: "B", \
+    unsigned char: "%hhu", \
+    signed char: "%hhd", \
+    char: "%c", \
+    short: "%hd", \
+    unsigned short: "%hu", \
+    int: "%d", \
+    unsigned: "%u", \
+    long: "%ld", \
+    unsigned long: "%lu", \
+    long long: "%lld", \
+    unsigned long long: "%llu", \
+    float: "%g", \
+    double: "%g", \
+    char*: "\"%s\"", \
+    char const*: "\"%s\"", \
+    default: "")
+
+#endif // STC_REFLECT_H_INCLUDED
+// ### END_FILE_INCLUDE: reflect.h
+
+STC_API void _c_MEMB(_to_json)(Self* self, cserde_archive* ar);
+
+/* -------------------------- IMPLEMENTATION ------------------------- */
+#if defined i_implement
+
+STC_DEF void _c_MEMB(_to_json)(Self* self, cserde_archive* ar) {
+    cstream_printf(&ar->stream, "[");
+    ++ar->level;
+#ifndef i_serde_key
+    const char* _fmt = c_generic_fmt((i_key){0});
+#endif
+    const char* comma = "";
+    for (_m_iter it = _c_MEMB(_begin)(self); it.ref; _c_MEMB(_next)(&it)) {
+        cstream_printf(&ar->stream, "%s%s%*s", comma, SRD_NL, SRD_IND);
+        comma = SRD_SPACE[0] ? SRD_COMMA : ",";
+        int tokpos = _cserde_register_object(it.ref, ar);
+        PRINT_OBJ_ID();
+        if (tokpos < ar->next_tokpos) {
+            cstream_printf(&ar->stream, "{%s%*s\"<OBJ>\":%s%d%s%*s}",
+                           SRD_NL, ar->fmt.indent*(ar->level + 1), "",
+                           SRD_SPACE, tokpos, SRD_NL, SRD_IND);
+            ar->next_tokpos += 2;
+        } else
+#ifndef i_serde_key
+        if (_fmt[0] == 'B') \
+            cstream_printf(&ar->stream, "%s", *it.ref ? "true" : "false");
+        else if (_fmt[0] != 0)
+            cstream_printf(&ar->stream, _fmt, *it.ref);
+#else
+        c_JOIN(i_serde_key, _to_json)(it.ref, ar);
+#endif
+    }
+    --ar->level;
+    cstream_printf(&ar->stream, "%s%*s]", SRD_NL, SRD_IND);
+}
+#endif // i_implement
+// ### END_FILE_INCLUDE: serialize_seq.h
+#endif
+
+#if defined _i_has_cmp
+// ### BEGIN_FILE_INCLUDE: sort_prv.h
+
+// IWYU pragma: private
+#ifdef _i_is_list
+  #define i_at(self, idx) (&((_m_value *)(self)->last)[idx])
+  #define i_at_mut i_at
+#elif !defined i_at
+  #define i_at(self, idx) _c_MEMB(_at)(self, idx)
+  #define i_at_mut(self, idx) _c_MEMB(_at_mut)(self, idx)
+#endif
+
+STC_API void _c_MEMB(_sort_lowhigh)(Self* self, isize_t lo, isize_t hi);
+
+#ifdef _i_is_array
+STC_API isize_t _c_MEMB(_lower_bound_range)(const Self* self, const _m_raw raw, isize_t start, isize_t end);
+STC_API isize_t _c_MEMB(_binary_search_range)(const Self* self, const _m_raw raw, isize_t start, isize_t end);
+
+static inline void _c_MEMB(_sort)(Self* arr, isize_t n)
+    { _c_MEMB(_sort_lowhigh)(arr, 0, n - 1); }
+
+static inline isize_t // c_NPOS = not found
+_c_MEMB(_lower_bound)(const Self* arr, const _m_raw raw, isize_t n)
+    { return _c_MEMB(_lower_bound_range)(arr, raw, 0, n); }
+
+static inline isize_t // c_NPOS = not found
+_c_MEMB(_binary_search)(const Self* arr, const _m_raw raw, isize_t n)
+    { return _c_MEMB(_binary_search_range)(arr, raw, 0, n); }
+
+#elif !defined _i_is_list
+STC_API isize_t _c_MEMB(_lower_bound_range)(const Self* self, const _m_raw raw, isize_t start, isize_t end);
+STC_API isize_t _c_MEMB(_binary_search_range)(const Self* self, const _m_raw raw, isize_t start, isize_t end);
+
+static inline void _c_MEMB(_sort)(Self* self)
+    { _c_MEMB(_sort_lowhigh)(self, 0, _c_MEMB(_size)(self) - 1); }
+
+static inline isize_t // c_NPOS = not found
+_c_MEMB(_lower_bound)(const Self* self, const _m_raw raw)
+    { return _c_MEMB(_lower_bound_range)(self, raw, 0, _c_MEMB(_size)(self)); }
+
+static inline isize_t // c_NPOS = not found
+_c_MEMB(_binary_search)(const Self* self, const _m_raw raw)
+    { return _c_MEMB(_binary_search_range)(self, raw, 0, _c_MEMB(_size)(self)); }
+#endif
+
+/* -------------------------- IMPLEMENTATION ------------------------- */
+#if defined i_implement
+
+static void _c_MEMB(_insertsort_lowhigh)(Self* self, isize_t lo, isize_t hi) {
+    for (isize_t j = lo, i = lo + 1; i <= hi; j = i, ++i) {
+        _m_value x = *i_at(self, i);
+        _m_raw rx = i_keytoraw((&x));
+        while (j >= 0) {
+            _m_raw ry = i_keytoraw(i_at(self, j));
+            if (!(i_less((&rx), (&ry)))) break;
+            *i_at_mut(self, j + 1) = *i_at(self, j);
+            --j;
+        }
+        *i_at_mut(self, j + 1) = x;
+    }
+}
+
+STC_DEF void _c_MEMB(_sort_lowhigh)(Self* self, isize_t lo, isize_t hi) {
+    isize_t i = lo, j;
+    while (lo < hi) {
+        _m_raw pivot = i_keytoraw(i_at(self, (isize_t)(lo + (hi - lo)*7LL/16))), rx;
+        j = hi;
+        do {
+            do { rx = i_keytoraw(i_at(self, i)); } while ((i_less((&rx), (&pivot))) && ++i);
+            do { rx = i_keytoraw(i_at(self, j)); } while ((i_less((&pivot), (&rx))) && --j);
+            if (i > j) break;
+            c_swap(i_at_mut(self, i), i_at_mut(self, j));
+            ++i; --j;
+        } while (i <= j);
+
+        if (j - lo > hi - i) {
+            c_swap(&lo, &i);
+            c_swap(&hi, &j);
+        }
+        if (j - lo > 64) _c_MEMB(_sort_lowhigh)(self, lo, j);
+        else if (j > lo) _c_MEMB(_insertsort_lowhigh)(self, lo, j);
+        lo = i;
+    }
+}
+
+#ifndef _i_is_list
+STC_DEF isize_t // c_NPOS = not found
+_c_MEMB(_lower_bound_range)(const Self* self, const _m_raw raw, isize_t start, isize_t end) {
+    isize_t count = end - start, step = count/2;
+    while (count > 0) {
+        const _m_raw rx = i_keytoraw(i_at(self, start + step));
+        if (i_less((&rx), (&raw))) {
+            start += step + 1;
+            count -= step + 1;
+            step = count*7/8;
+        } else {
+            count = step;
+            step = count/8;
+        }
+    }
+    return start >= end ? c_NPOS : start;
+}
+
+STC_DEF isize_t // c_NPOS = not found
+_c_MEMB(_binary_search_range)(const Self* self, const _m_raw raw, isize_t start, isize_t end) {
+    isize_t res = _c_MEMB(_lower_bound_range)(self, raw, start, end);
+    if (res != c_NPOS) {
+        const _m_raw rx = i_keytoraw(i_at(self, res));
+        if (i_less((&raw), (&rx))) res = c_NPOS;
+    }
+    return res;
+}
+#endif // !_i_is_list
+#endif // IMPLEMENTATION
+#undef i_at
+#undef i_at_mut
+// ### END_FILE_INCLUDE: sort_prv.h
+#endif // _i_has_cmp
+
+#endif // !i_body
+
+/* -------------------------- IMPLEMENTATION ------------------------- */
+#if defined i_implement
+
+STC_DEF void
+_c_MEMB(_clear)(Self* self) {
+    isize_t i = self->size;
+    while (i-- != 0) { i_keydrop((self->data + i)); }
+    self->size = 0;
+}
+
+STC_DEF void
+_c_MEMB(_drop)(const Self* cself) {
+    Self* self = (Self*)cself;
+    if (self->data == NULL)
+        return;
+    _c_MEMB(_clear)(self);
+    _i_free_n(self->data, self->capacity);
+}
+
+STC_DEF bool
+_c_MEMB(_reserve)(Self* self, const isize_t cap) {
+    isize_t n = cap == c_NPOS ? self->size : cap;
+    if ((cap > self->capacity) & (n != self->capacity)) {
+        _m_value* d = (_m_value*)_i_realloc_n(self->data, self->capacity, n);
+        if (d == NULL) return false;
+        self->data = d;
+        self->capacity = n;
+    }
+    return self->data != NULL;
+}
+
+STC_DEF bool
+_c_MEMB(_resize)(Self* self, const isize_t len, _m_value null) {
+    if (!_c_MEMB(_reserve)(self, len))
+        return false;
+    const isize_t n = self->size;
+    for (isize_t i = len; i < n; ++i)
+        { i_keydrop((self->data + i)); }
+    for (isize_t i = n; i < len; ++i)
+        self->data[i] = null;
+    self->size = len;
+    return true;
+}
+
+STC_DEF _m_iter
+_c_MEMB(_insert_uninit)(Self* self, const isize_t idx, const isize_t n) {
+    if (self->size + n >= self->capacity && !_c_MEMB(_reserve)(self, self->size*3/2 + n))
+        return _c_MEMB(_end)(self);
+    _m_value *pos = self->data + idx;
+    c_memmove(pos + n, pos, (self->size - idx)*c_sizeof *pos);
+    self->size += n;
+    return c_literal(_m_iter){pos, self->data + self->size};
+}
+
+STC_DEF _m_iter
+_c_MEMB(_erase_n)(Self* self, const isize_t idx, const isize_t len) {
+    c_assert(idx + len <= self->size);
+    _m_value* d = self->data + idx, *p = d, *end = self->data + self->size;
+    for (isize_t i = 0; i < len; ++i, ++p)
+        { i_keydrop(p); }
+    memmove(d, p, (size_t)(end - p)*sizeof *d);
+    self->size -= len;
+    return c_literal(_m_iter){p == end ? NULL : d, end - len};
+}
+
+#ifndef i_no_clone
+STC_DEF void
+_c_MEMB(_copy)(Self* self, const Self* other) {
+    if (self == other) return;
+    _c_MEMB(_clear)(self);
+    _c_MEMB(_reserve)(self, other->size);
+    self->size = other->size;
+    for (isize_t i = 0; i < other->size; ++i)
+        self->data[i] = i_keyclone((other->data[i]));
+}
+
+STC_DEF Self
+_c_MEMB(_clone)(Self vec) {
+    Self out = vec, *self = &out; (void)self;
+    out.data = NULL; out.size = out.capacity = 0;
+    _c_MEMB(_reserve)(&out, vec.size);
+    out.size = vec.size;
+    for (c_range(i, vec.size))
+        out.data[i] = i_keyclone(vec.data[i]);
+    return out;
+}
+
+STC_DEF _m_iter
+_c_MEMB(_copy_n)(Self* self, const isize_t idx, const _m_value arr[], const isize_t n) {
+    _m_iter it = _c_MEMB(_insert_uninit)(self, idx, n);
+    if (it.ref)
+        for (_m_value* p = it.ref, *q = p + n; p != q; ++arr)
+            *p++ = i_keyclone((*arr));
+    return it;
+}
+#endif // !i_no_clone
+
+#ifndef _i_no_emplace
+STC_DEF _m_iter
+_c_MEMB(_emplace_n)(Self* self, const isize_t idx, const _m_raw raw[], isize_t n) {
+    _m_iter it = _c_MEMB(_insert_uninit)(self, idx, n);
+    if (it.ref)
+        for (_m_value* p = it.ref; n--; ++raw, ++p)
+            *p = i_keyfrom((*raw));
+    return it;
+}
+#endif // !_i_no_emplace
+
+#if defined _i_has_eq
+STC_DEF _m_iter
+_c_MEMB(_find_in)(const Self* self, _m_iter i1, _m_iter i2, _m_raw raw) {
+    (void)self;
+    const _m_value* p2 = _it2_ptr(i1, i2);
+    for (; i1.ref != p2; ++i1.ref) {
+        const _m_raw r = i_keytoraw(i1.ref);
+        if (i_eq((&raw), (&r)))
+            return i1;
+    }
+    i2.ref = NULL;
+    return i2;
+}
+#endif //  _i_has_eq
+#endif // i_implement
+// ### BEGIN_FILE_INCLUDE: finalize.h
+#ifndef i_extend
+// ### BEGIN_FILE_INCLUDE: linkage2.h
+
+#undef i_aux
+#undef _i_aux_alloc
+
+#undef i_allocator
+#undef i_malloc
+#undef i_calloc
+#undef i_realloc
+#undef i_free
+
+#undef i_header
+#undef i_body
+#undef i_implement
+#undef i_import
+
+#if defined __clang__ && !defined __cplusplus
+  #pragma clang diagnostic pop
+#elif defined __GNUC__ && !defined __cplusplus
+  #pragma GCC diagnostic pop
+#endif
+// ### END_FILE_INCLUDE: linkage2.h
+// ### BEGIN_FILE_INCLUDE: template2.h
+// IWYU pragma: private
+#undef T            // alias for i_type
+#undef i_type
+#undef i_class
+#undef i_tag
+#undef i_traits
+#undef i_opt       // [deprecated]
+#undef i_capacity
+
+#undef i_compare_key  // define i_keyraw, and bind i_cmp, i_eq, i_hash "class members"
+#undef i_class_key
+#undef i_pro_key
+#undef i_serde_key
+
+#undef i_key
+#undef i_keyclone
+#undef i_keydrop
+#undef i_keyraw
+#undef i_keyfrom
+#undef i_keytoraw
+#undef i_cmp
+#undef i_less
+#undef i_eq
+#undef i_hash
+
+#undef i_class_val
+#undef i_pro_val
+#undef i_serde_val
+
+#undef i_val
+#undef i_valclone
+#undef i_valdrop
+#undef i_valraw
+#undef i_valfrom
+#undef i_valtoraw
+
+#undef i_use_cmp
+#undef i_use_eq
+#undef i_no_hash
+#undef i_no_clone
+#undef i_declared
+
+#undef _i_no_put
+#undef _i_no_emplace
+#undef _i_is_trivial
+#undef _i_aux_def
+#undef _i_has_cmp
+#undef _i_has_eq
+#undef _i_has_default_eq
+#undef _i_prefix
+#undef _i_template
+#undef Self
+// ### END_FILE_INCLUDE: template2.h
+#endif
+#undef i_extend
+// ### END_FILE_INCLUDE: finalize.h
+// ### END_FILE_INCLUDE: vec.h
+
