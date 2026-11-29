@@ -22,6 +22,24 @@ cstr config_read_file(const char *path)
   return config;
 }
 
+void config_query_user_projects(toml_table_t *entry)
+{
+  toml_array_t *projects = toml_table_array(entry, "projects");
+  if (!projects) {
+    return;
+  }
+
+  for (c_range32(i, toml_array_len(projects))) {
+    toml_table_t *project = toml_array_table(projects, i);
+    toml_value_t name = toml_table_string(project, "name");
+
+    if (!name.ok) {
+    continue;
+    }
+    printf("INFO: project: %s\n", name.u.s);
+    free(name.u.s);
+    }
+}
 
 bool config_query_user(const char *user)
 {
@@ -44,16 +62,18 @@ bool config_query_user(const char *user)
   if (!users) {
     return false;
   }
-  for (int i = 0; i < toml_array_len(users); i++)
+  for (c_range32(i, toml_array_len(users)))
     {
       toml_table_t *entry = toml_array_table(users, i);
       toml_value_t name = toml_table_string(entry, "name");
       if (!name.ok) {
         continue;
       }
-      bool found = strcmp(name.u.s, user);
+      bool found = strcmp(name.u.s, user) == 0;
+      free(name.u.s);
       if (found) {
         printf("INFO: found user: %s\n", user);
+        config_query_user_projects(entry);
       }
     }
   toml_free(config);
