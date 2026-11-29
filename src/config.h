@@ -3,6 +3,50 @@
 #include <stdlib.h>
 #include <stdlib.h>
 #include "toml-c.h"
+#define i_import
+#include "stc/cstr.h"
+
+typedef struct {
+  cstr name;
+  cstr url;
+} Project;
+
+Project Project_clone(Project project)
+{
+  project.name = cstr_clone(project.name);
+  project.url  = cstr_clone(project.url);
+  return project;
+}
+
+void Project_drop(Project *self)
+{
+  cstr_drop(&self->name);
+  cstr_drop(&self->url);
+}
+
+#define T Projects, Project, (c_class_key)
+#include "stc/vec.h"
+
+typedef struct {
+  cstr name;
+  cstr description;
+  Project projects;
+} User;
+
+User User_clone(User user)
+{
+  user.name        = cstr_clone(user.name);
+  user.description = cstr_clone(user.description);
+  user.projects    = Project_clone(user.projects);
+  return user;
+}
+
+void User_drop(User *self)
+{
+  cstr_drop(&self->name);
+  cstr_drop(&self->description);
+  Project_drop(&self->projects);
+}
 
 #define CONFIG_PATH "./data/config.toml"
 
