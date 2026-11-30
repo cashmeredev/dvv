@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Profile created</title>
+  </head>
+  <body>
+     <h1>Profile created</h1>
+     <p>Your profile <a href="/@%STR(cstr_str(&user->name))%">@%STR(cstr_str(&user->name))%</a> has been created.</p>
+  </body>
+</html>
