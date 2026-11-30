@@ -14,8 +14,11 @@
 #include "toml-c.h"
 
 typedef enum {
-  HTTP_OK        = 200,
-  HTTP_NOT_FOUND = 404,
+  HTTP_OK          = 200,
+  HTTP_SEE_OTHER   = 303, // Post, Redirect, Get
+  HTTP_BAD_REQUEST = 400, // Invalid Input
+  HTTP_CONFLICT    = 409, // username is taken
+  HTTP_NOT_FOUND   = 404,
 } http_status;
 
 // NOTE: this function is a helper to print private and public key.
@@ -33,13 +36,37 @@ static void print_hex(const char *label, const uint8_t *bytes, size_t length)
   }
 }
 
-static void respond(struct http_request_s *request, int status, cstr page)
+static void respond(struct http_request_s *request, http_status status, cstr page)
 {
   struct http_response_s *response = http_response_init();
-  http_response_status(response, status);
-  http_response_header(response, "Content-Type", "text/html; charset=utf-8");
-  http_response_header(response, "Cache-Control", "no-store");
-  http_response_body(response, cstr_str(&page), (int)cstr_size(&page));
+  http_response_status(response, (int)status);
+  switch (status) {
+
+  /* 20x */
+  case HTTP_OK:
+    http_response_header(response, "Content-Type", "text/html; charset=utf-8");
+    http_response_header(response, "Cache-Control", "no-store");
+    http_response_body(response, cstr_str(&page), (int)cstr_size(&page));
+
+  /* 30x */
+  case HTTP_SEE_OTHER:
+    // TODO: replace localhost with domain from config.toml
+    http_response_header(response, "Location", "http://localhost:8000");
+    http_response_header(response, "Content-Type", "text/html; charset=utf-8");
+    http_response_header(response, "Content-Length", "0match");
+
+  /* 40x */
+  case HTTP_BAD_REQUEST:
+    http_response_header(response, "Content-Type", "text/html; charset=utf-8");
+    http_response_header(response, "Cache-Control", "no-store");
+  case HTTP_NOT_FOUND:
+    http_response_header(response, "Content-Type", "text/html; charset=utf-8");
+    http_response_header(response, "Cache-Control", "no-store");
+    http_response_body(response, cstr_str(&page), (int)cstr_size(&page));
+  case HTTP_CONFLICT:
+    http_response_header(response, "Content-Type", "text/html; charset=utf-8");
+    http_response_header(response, "Cache-Control", "no-store");
+  }
   http_respond(request, response);
   cstr_drop(&page);
 }
