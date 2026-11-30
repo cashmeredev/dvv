@@ -47,25 +47,29 @@ static void respond(struct http_request_s *request, http_status status, cstr pag
     http_response_header(response, "Content-Type", "text/html; charset=utf-8");
     http_response_header(response, "Cache-Control", "no-store");
     http_response_body(response, cstr_str(&page), (int)cstr_size(&page));
+    break;
 
   /* 30x */
   case HTTP_SEE_OTHER:
     // TODO: replace localhost with domain from config.toml
     http_response_header(response, "Location", "http://localhost:8000");
     http_response_header(response, "Content-Type", "text/html; charset=utf-8");
-    http_response_header(response, "Content-Length", "0match");
+    break;
 
   /* 40x */
   case HTTP_BAD_REQUEST:
     http_response_header(response, "Content-Type", "text/html; charset=utf-8");
     http_response_header(response, "Cache-Control", "no-store");
+    break;
   case HTTP_NOT_FOUND:
     http_response_header(response, "Content-Type", "text/html; charset=utf-8");
     http_response_header(response, "Cache-Control", "no-store");
     http_response_body(response, cstr_str(&page), (int)cstr_size(&page));
+    break;
   case HTTP_CONFLICT:
     http_response_header(response, "Content-Type", "text/html; charset=utf-8");
     http_response_header(response, "Cache-Control", "no-store");
+    break;
   }
   http_respond(request, response);
   cstr_drop(&page);
@@ -113,6 +117,12 @@ void handle_request(struct http_request_s *request)
         }
       print_hex("public_key", public_key, sizeof(public_key));
       print_hex("secret_key", secret_key, sizeof(secret_key));
+    }
+
+  else if (csview_equals(method, "GET") && csview_equals(target, "/create"))
+    {
+      cstr create_user = render_create_user();
+      respond(request, HTTP_OK, create_user);
     }
   else
     {
