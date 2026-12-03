@@ -4,7 +4,13 @@
 
 dvv is a small web server where users can submit a wide variety of projects to verify their identity and authenticity.
 
-* TODO Setup
+* Tasks [0/5]
+
+- [ ] Write Setup section in README
+- [ ] Replace user and project section in =config.toml= with sqlite3
+- [ ] Read URL and Port from args or env
+- [ ] Add queries to create, add, modify and delete user entries
+
 * References
 - [[https://github.com/jedisct1/minisign#additional-tools-libraries-and-implementations][minisign]]
 - [[https://github.com/jeremycw/httpserver.h][httpserver.h]]
