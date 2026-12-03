@@ -119,7 +119,7 @@ bool config_query_user(cstr *request_user, User *user)
       if (found) {
         user->name = cstr_from(name.u.s);
         toml_value_t description = toml_table_string(entry, "description");
-        printf("INFO: found user: %s\n", user);
+        printf("INFO: found user: %s\n", cstr_str(&user->name));
         config_query_user_projects(entry, &user->projects);
         if (description.ok) {
           user->description = cstr_from(description.u.s);
@@ -130,4 +130,54 @@ bool config_query_user(cstr *request_user, User *user)
     }
   toml_free(config);
   return found;
+}
+
+static void config_escape(const cstr *value, cstr *escaped)
+{
+  const char *buf = cstr_str(value);
+  for (c_range(index, cstr_size(value)))
+    {
+      char character = buf[index];
+      if (character == '"')
+        {
+          cstr_append(escaped, "\\\"");
+        }
+      else if (character == '\\')
+        {
+          cstr_append(escaped, "\\\\");
+        }
+      else if ((unsigned char)character < 0x20 || character == 0x7f)
+        {
+          cstr_append_fmt(escaped, "\\u%04x", (unsigned char)character);
+        }
+      else
+        {
+          cstr_append_n(escaped, &character, 1);
+        }
+    }
+}
+
+bool config_append_user(const cstr *name, const cstr *description)
+{
+  cstr entry = cstr_init();
+  cstr_append(&entry, "\n[[users]]\nname         = \"");
+  cstr_append(&entry, "\"\ndescription = \"");
+  config_escape(name, &entry);
+  config_escape(description, &entry);
+  cstr_append(&entry, "\"\n");
+
+  FILE *file = fopen(CONFIG_PATH, "a");
+  if (!file)
+    {
+      cstr_drop(&entry);
+      return false;
+    }
+  size_t size = (size_t)cstr_size(&entry);
+  bool written = fwrite(cstr_str(&entry), 1, size, file) == size;
+  if (fclose(file) != 0)
+    {
+      written = false;
+    }
+  cstr_drop(&entry);
+  return written;
 }
