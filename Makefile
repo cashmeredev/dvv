@@ -1,6 +1,6 @@
 CC			= clang
 VENDOR      = -isystem vendor -DEPOLL -D_DEFAULT_SOURCE -Itemplates
-CFLAGS		= -Wall -Wextra -O2 -Wpedantic -Wshadow -Wconversion -Wformat=2 -Wvla -std=c99 -Werror
+CFLAGS		= -Wall -Wextra -O2 -Wpedantic -Wshadow -Wconversion -Wformat=2 -Wvla -std=c11 -Werror
 DBGFLAGS	= -Wall -Wextra -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer
 SRC			= src/main.c
 TPL			= $(patsubst %.tt,%,$(wildcard templates/*.h.tt))
@@ -56,4 +56,4 @@ templates/%.h: templates/%.h.tt build/tt
 
 build/%.o: vendor/%.c vendor/monocypher.h
 	mkdir -p build
-	$(CC) -O2 -std=c99 -isystem vendor -c $< -o $@
+	$(CC) -O2 -std=c11 -isystem vendor -c $< -o $@
