@@ -1,7 +1,6 @@
 #include <sys/stat.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <stdlib.h>
 #include "toml-c.h"
 #define i_import
 #include "stc/cstr.h"
@@ -55,9 +54,7 @@ bool config_path_exists(const char *path) {
   if (stat(path, &buf) == -1) {
     return false;
   }
-  else {
-    return true;
-  }
+  return true;
 }
 
 cstr config_read_file(const char *path)

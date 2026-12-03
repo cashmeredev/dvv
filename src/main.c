@@ -12,6 +12,7 @@
 #include <stdbool.h>
 #include "sign.h"
 #include "toml-c.h"
+#include "form.h"
 
 typedef enum {
   HTTP_OK          = 200,
@@ -60,6 +61,7 @@ static void respond(struct http_request_s *request, http_status status, cstr pag
   case HTTP_BAD_REQUEST:
     http_response_header(response, "Content-Type", "text/html; charset=utf-8");
     http_response_header(response, "Cache-Control", "no-store");
+    http_response_body(response, cstr_str(&page), (int)cstr_size(&page));
     break;
   case HTTP_NOT_FOUND:
     http_response_header(response, "Content-Type", "text/html; charset=utf-8");
@@ -69,6 +71,7 @@ static void respond(struct http_request_s *request, http_status status, cstr pag
   case HTTP_CONFLICT:
     http_response_header(response, "Content-Type", "text/html; charset=utf-8");
     http_response_header(response, "Cache-Control", "no-store");
+    http_response_body(response, cstr_str(&page), (int)cstr_size(&page));
     break;
   }
   http_respond(request, response);
@@ -123,6 +126,24 @@ void handle_request(struct http_request_s *request)
     {
       cstr create_user = render_create_user();
       respond(request, HTTP_OK, create_user);
+    }
+  else if (csview_equals(method, "POST") && csview_equals(target, "/create"))
+    {
+      struct http_string_s raw_body = http_request_body(request);
+      csview body = c_sv(raw_body.buf, raw_body.len);
+
+      cstr username = cstr_init();
+      if (!form_get(body, "username", &username) || cstr_is_empty(&username))
+        {
+          cstr_drop(&username);
+          cstr bad_request = render_error(HTTP_BAD_REQUEST);
+          respond(request, HTTP_BAD_REQUEST, bad_request);
+          return;
+        }
+
+      // TODO: create user here
+      cstr_drop(&username);
+      respond(request, HTTP_SEE_OTHER, cstr_init());
     }
   else
     {
