@@ -108,6 +108,18 @@ bool db_query_user(cstr *name, User *user) {
       user -> name        = cstr_from((const char *)sqlite3_column_text(statement, 1));
       user -> description = cstr_from((const char *)sqlite3_column_text(statement, 2));
       user -> public_key  = cstr_from((const char *)sqlite3_column_text(statement, 3));
+      sqlite3_int64 user_id = sqlite3_column_int64(statement, 0);
+      sqlite3_finalize(statement);
+      sqlite3_prepare_v2(db, SQL_SELECT_PROJECTS, -1, &statement, NULL);
+      sqlite3_bind_int64(statement, 1, user_id);
+      while (sqlite3_step(statement) == SQLITE_ROW)
+        {
+          Project project = {
+            .name = cstr_from((const char *)sqlite3_column_text(statement, 0)),
+            .url  = cstr_from((const char *)sqlite3_column_text(statement, 1)),
+          };
+          Projects_push(&user->projects, project);
+        }
       sqlite3_finalize(statement);
       return true;
     }
