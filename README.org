@@ -4,12 +4,24 @@
 
 dvv is a small web server where users can submit a wide variety of projects to verify their identity and authenticity.
 
-* Tasks [1/4]
 
-- [ ] Write Setup section in README
+dvv is a small web server + CLI where users can create a profile and verify their skills using cryptographic signatures.
+
+The project was born out of frustration with [[https://github.com/mitchellh/vouch][vouch]] and [[https://keyoxide.org/][keyoxide]].
+
+** vouch
+Even though Vouch has good intentions, I think it prevents new contributors who don’t personally know anyone on a project from contributing to it.
+
+** keyoxide
+
+Keyoxide was the inspiration for this project. I really like their approach, but I find the way verifications are handled there very frustrating.
+
+* Tasks [2/4]
+
 - [X] Replace user and project section in =config.toml= with sqlite3
+- [X] Add queries to create and append user and project entries
+- [ ] Write Setup section in README
 - [ ] Read URL and Port from args or env
-- [-] Add queries to create, add, modify and delete user entries
 
 * Test commands
 ** Delete test user
@@ -25,6 +37,7 @@ curl -i -L -d "username=test&description=hallo" http://localhost:8000/create
 #+end_src
 
 * References
+
 - [[https://github.com/jedisct1/minisign#additional-tools-libraries-and-implementations][minisign]]
 - [[https://github.com/jeremycw/httpserver.h][httpserver.h]]
 - [[https://github.com/tsoding/skedudle/blob/master/src/tt.c][tt.c (templ like templating engine in c)]]
