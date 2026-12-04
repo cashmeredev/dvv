@@ -8,12 +8,14 @@
 typedef struct {
   cstr name;
   cstr url;
+  cstr signature;
 } Project;
 
 Project Project_clone(Project project)
 {
   project.name = cstr_clone(project.name);
   project.url  = cstr_clone(project.url);
+  project.signature  = cstr_clone(project.signature);
   return project;
 }
 
@@ -21,6 +23,7 @@ void Project_drop(Project *self)
 {
   cstr_drop(&self->name);
   cstr_drop(&self->url);
+  cstr_drop(&self->signature);
 }
 
 #define T Projects, Project, (c_class_key)
@@ -73,7 +76,7 @@ void User_drop(User *self)
   "SELECT id, name, description, public_key FROM users WHERE name = ?1;"
 
 #define SQL_SELECT_PROJECTS \
-  "SELECT name, url FROM projects WHERE user_id = ?1 ORDER BY id;"
+  "SELECT name, url, IFNULL(signature, '') FROM projects WHERE user_id = ?1 ORDER BY id;"
 
 #define SQL_INSERT_USER \
   "INSERT INTO users (name, description, public_key) VALUES (?1, ?2, ?3);"
@@ -115,8 +118,9 @@ bool db_query_user(cstr *name, User *user) {
       while (sqlite3_step(statement) == SQLITE_ROW)
         {
           Project project = {
-            .name = cstr_from((const char *)sqlite3_column_text(statement, 0)),
-            .url  = cstr_from((const char *)sqlite3_column_text(statement, 1)),
+            .name      = cstr_from((const char *)sqlite3_column_text(statement, 0)),
+            .url       = cstr_from((const char *)sqlite3_column_text(statement, 1)),
+            .signature = cstr_from((const char *)sqlite3_column_text(statement, 2)),
           };
           Projects_push(&user->projects, project);
         }

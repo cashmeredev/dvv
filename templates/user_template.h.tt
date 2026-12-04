@@ -10,7 +10,10 @@
      <h2>Projects</h2>
      <ul>
 %for (c_each(it, Projects, user->projects)) {%
-       <li><a href="%STR(cstr_str(&it.ref->url))%">%STR(cstr_str(&it.ref->name))%</a></li>
+       <li>
+         <a href="%STR(cstr_str(&it.ref->url))%">%STR(cstr_str(&it.ref->name))%</a>
+         <p><b>Signature: </b><code>%STR(cstr_str(&it.ref->signature))%</code></p>
+       </li>
 %}%
      </ul>
   </body>
