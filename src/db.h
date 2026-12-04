@@ -78,6 +78,10 @@ void User_drop(User *self)
 #define SQL_INSERT_USER \
   "INSERT INTO users (name, description, public_key) VALUES (?1, ?2, ?3);"
 
+#define SQL_INSERT_PROJECT                                    \
+  "INSERT INTO projects (user_id, name, url, signature) "     \
+  "SELECT id, ?2, ?3, ?4 FROM users WHERE name = ?1;"
+
 static sqlite3 *db;
 static bool db_open(void)
 {
@@ -144,6 +148,25 @@ bool db_insert_user(User *user, cstr *name, cstr *description, cstr *sk)
       user -> public_key  = hex;
       return true;
     }
+  else {
+    sqlite3_finalize(statement);
+    return false;
+  }
+}
+
+bool db_insert_project(cstr *username, cstr *name, cstr *url, cstr *signature)
+{
+  sqlite3_stmt *statement;
+  sqlite3_prepare_v2(db, SQL_INSERT_PROJECT, -1, &statement, NULL);
+
+  sqlite3_bind_text(statement, 1, cstr_str(username),  -1, SQLITE_STATIC);
+  sqlite3_bind_text(statement, 2, cstr_str(name),      -1, SQLITE_STATIC);
+  sqlite3_bind_text(statement, 3, cstr_str(url),       -1, SQLITE_STATIC);
+  sqlite3_bind_text(statement, 4, cstr_str(signature), -1, SQLITE_STATIC);
+  if (sqlite3_step(statement) == SQLITE_DONE) {
+    sqlite3_finalize(statement);
+    return true;
+  }
   else {
     sqlite3_finalize(statement);
     return false;

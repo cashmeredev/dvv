@@ -36,8 +36,8 @@ static void respond(struct http_request_s *request, http_status status, cstr pag
 
   /* 30x */
   case HTTP_SEE_OTHER:
-    // TODO: replace localhost with domain from config.toml
-    http_response_header(response, "Location", "http://localhost:8000");
+    // TODO: rename page to better variable
+    http_response_header(response, "Location", cstr_str(&page));
     http_response_header(response, "Content-Type", "text/html; charset=utf-8");
     break;
 
@@ -139,6 +139,49 @@ void handle_request(struct http_request_s *request)
     {
       cstr add_project = render_add_project();
       respond(request, HTTP_OK, add_project);
+    }
+  else if (csview_equals(method, "POST") && csview_equals(target, "/add"))
+    {
+      struct http_string_s raw_body = http_request_body(request);
+      csview body = c_sv(raw_body.buf, raw_body.len);
+
+      cstr username = cstr_init();
+      cstr project_name = cstr_init();
+      cstr url = cstr_init();
+      cstr signature = cstr_init();
+      if (
+          !form_get(body, "username", &username) || cstr_is_empty(&username) || \
+          !form_get(body, "name", &project_name) || cstr_is_empty(&project_name) || \
+          !form_get(body, "url", &url) || cstr_is_empty(&url)    || \
+          !form_get(body, "signature", &signature) || cstr_is_empty(&signature)
+         )
+        {
+          cstr_drop(&username);
+          cstr_drop(&project_name);
+          cstr_drop(&url);
+          cstr_drop(&signature);
+          cstr bad_request = render_error(HTTP_BAD_REQUEST);
+          respond(request, HTTP_BAD_REQUEST, bad_request);
+          return;
+        }
+
+      if (!db_insert_project(&username, &project_name, &url, &signature))
+        {
+          cstr_drop(&username);
+          cstr_drop(&project_name);
+          cstr_drop(&url);
+          cstr_drop(&signature);
+          cstr bad_request = render_error(HTTP_BAD_REQUEST);
+          respond(request, HTTP_BAD_REQUEST, bad_request);
+          return;
+        }
+
+      respond(request, HTTP_SEE_OTHER, cstr_from_fmt("/@%s", cstr_str(&username)));
+
+      cstr_drop(&username);
+      cstr_drop(&project_name);
+      cstr_drop(&url);
+      cstr_drop(&signature);
     }
   else
     {
