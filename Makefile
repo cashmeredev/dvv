@@ -6,7 +6,7 @@ SRC			= src/main.c
 TPL			= $(patsubst %.tt,%,$(wildcard templates/*.h.tt))
 HDR			= $(wildcard src/*.h vendor/*.h)
 BIN			= build/main
-VENDOR_SRC	= vendor/monocypher.c vendor/monocypher-ed25519.c
+VENDOR_SRC	= vendor/monocypher.c vendor/monocypher-ed25519.c vendor/sqlite3.c
 VENDOR_OBJ	= $(patsubst vendor/%.c,build/%.o,$(VENDOR_SRC))
 
 .PHONY: run check analyze asan valgrind clean
