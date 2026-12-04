@@ -4,8 +4,9 @@
     <title>@%STR(cstr_str(&user->name))%</title>
   </head>
   <body>
-     <h1>@%STR(cstr_str(&user->name))%</h1>
-     <p>%STR(cstr_str(&user->description))%</p>
+     <h1><b>Username: </b>@%STR(cstr_str(&user->name))%</h1>
+     <p><b>Description: </b>%STR(cstr_str(&user->description))%</p>
+     <p><b>Public Key: </b>%STR(cstr_str(&user->public_key))%</p>
      <h2>Projects</h2>
      <ul>
 %for (c_each(it, Projects, user->projects)) {%

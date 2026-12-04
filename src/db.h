@@ -29,6 +29,7 @@ void Project_drop(Project *self)
 typedef struct {
   cstr name;
   cstr description;
+  cstr public_key;
   Projects projects;
 } User;
 
@@ -36,6 +37,7 @@ User User_clone(User user)
 {
   user.name        = cstr_clone(user.name);
   user.description = cstr_clone(user.description);
+  user.public_key = cstr_clone(user.public_key);
   user.projects    = Projects_clone(user.projects);
   return user;
 }
@@ -44,6 +46,7 @@ void User_drop(User *self)
 {
   cstr_drop(&self->name);
   cstr_drop(&self->description);
+  cstr_drop(&self->public_key);
   Projects_drop(&self->projects);
 }
 
@@ -55,7 +58,7 @@ void User_drop(User *self)
   "  id          INTEGER PRIMARY KEY,"                                   \
   "  name        TEXT NOT NULL UNIQUE,"                                  \
   "  description TEXT NOT NULL DEFAULT '',"                              \
-  "  public_key  BLOB"                                                   \
+  "  public_key  TEXT NOT NULL UNIQUE"                                   \
   ");"                                                                   \
   "CREATE TABLE IF NOT EXISTS projects ("                                \
   "  id        INTEGER PRIMARY KEY,"                                     \
@@ -67,13 +70,13 @@ void User_drop(User *self)
   ");"
 
 #define SQL_SELECT_USER \
-  "SELECT id, name, description FROM users WHERE name = ?1;"
+  "SELECT id, name, description, public_key FROM users WHERE name = ?1;"
 
 #define SQL_SELECT_PROJECTS \
   "SELECT name, url FROM projects WHERE user_id = ?1 ORDER BY id;"
 
 #define SQL_INSERT_USER \
-  "INSERT INTO users (name, description) VALUES (?1, ?2);"
+  "INSERT INTO users (name, description, public_key) VALUES (?1, ?2, ?3);"
 
 static sqlite3 *db;
 static bool db_open(void)
@@ -100,6 +103,7 @@ bool db_query_user(cstr *name, User *user) {
     {
       user -> name        = cstr_from((const char *)sqlite3_column_text(statement, 1));
       user -> description = cstr_from((const char *)sqlite3_column_text(statement, 2));
+      user -> public_key  = cstr_from((const char *)sqlite3_column_text(statement, 3));
       sqlite3_finalize(statement);
       return true;
     }
@@ -113,16 +117,28 @@ bool db_query_user(cstr *name, User *user) {
 bool db_insert_user(User *user, cstr *name, cstr *description)
 {
   sqlite3_stmt *statement;
+  // TODO: return secret key to user
+  uint8_t secret_key[64];
+  uint8_t public_key[32];
+  if (!generate_keys(secret_key, public_key)) {
+    fprintf(stderr, "ERROR: could not generate private and public keys");
+    return false;
+  }
+  cstr hex = cstr_init();
+  for (c_range(i, c_countof(public_key))) {
+    cstr_append_fmt(&hex, "%02x", public_key[i]);
+  }
 
   sqlite3_prepare_v2(db, SQL_INSERT_USER, -1, &statement, NULL);
-
   sqlite3_bind_text(statement, 1, cstr_str(name), -1, SQLITE_STATIC);
   sqlite3_bind_text(statement, 2, cstr_str(description), -1, SQLITE_STATIC);
+  sqlite3_bind_blob(statement, 3, cstr_str(&hex), -1, SQLITE_STATIC);
   if (sqlite3_step(statement) == SQLITE_DONE)
     {
       sqlite3_finalize(statement);
-      user -> name = *name;
+      user -> name        = *name;
       user -> description = *description;
+      user -> public_key  = hex;
       return true;
     }
   else {

@@ -7,10 +7,10 @@
 #include "stc/cstr.h"
 #define i_import
 #include "stc/csview.h"
+#include "sign.h"
 #include "db.h"
 #include "template.h"
 #include <stdbool.h>
-#include "sign.h"
 #include "form.h"
 
 typedef enum {
@@ -20,21 +20,6 @@ typedef enum {
   HTTP_CONFLICT    = 409, // username is taken
   HTTP_NOT_FOUND   = 404,
 } http_status;
-
-// NOTE: this function is a helper to print private and public key.
-// FIXME: remove or disable when dvv is used in prod
-static void print_hex(const char *label, const uint8_t *bytes, size_t length)
-{
-  printf("%s: ", label);
-  for (size_t index = 0; index < length; index++)
-    {
-      printf("%02x", bytes[index]);
-    }
-  printf("\n");
-  if (fflush(stdout) != 0) {
-    printf("ERROR: could not flush to stdout");
-  }
-}
 
 static void respond(struct http_request_s *request, http_status status, cstr page)
 {
@@ -107,18 +92,6 @@ void handle_request(struct http_request_s *request)
       }
       cstr render = render_user(&user);
       respond(request, HTTP_OK, render);
-
-      // FIXME: change to secure way to generate and store secret/public key
-      uint8_t secret_key[64];
-      uint8_t public_key[32];
-      if (!generate_keys(secret_key, public_key))
-        {
-          if (fflush(stdout) != 0) {
-            printf("failed to generate keys\n");
-          }
-        }
-      print_hex("public_key", public_key, sizeof(public_key));
-      print_hex("secret_key", secret_key, sizeof(secret_key));
     }
 
   else if (csview_equals(method, "GET") && csview_equals(target, "/create"))
@@ -178,7 +151,6 @@ int main(void)
     }
   struct http_server_s *server = http_server_init(PORT, handle_request);
   printf("starting dvv webserver");
-  fflush(stdout);
   http_server_listen(server);
   return 0;
 }
