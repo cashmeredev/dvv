@@ -119,18 +119,21 @@ void handle_request(struct http_request_s *request)
         }
 
       User user;
-      if (!db_insert_user(&user, &username, &description))
+      cstr sk = cstr_init();
+      if (!db_insert_user(&user, &username, &description, &sk))
         {
           cstr_drop(&username);
           cstr_drop(&description);
+          cstr_drop(&sk);
           cstr bad_request = render_error(HTTP_BAD_REQUEST);
           respond(request, HTTP_BAD_REQUEST, bad_request);
           return;
         }
 
-      respond(request, HTTP_SEE_OTHER, render_respond_user(&user));
+      respond(request, HTTP_OK, render_respond_user(&user, &sk));
       cstr_drop(&username);
       cstr_drop(&description);
+      cstr_drop(&sk);
     }
   else
     {

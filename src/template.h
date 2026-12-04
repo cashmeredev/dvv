@@ -52,7 +52,7 @@ static cstr render_create_user(void)
   TEMPLATE_END
 }
 
-static cstr render_respond_user(const User *user)
+static cstr render_respond_user(const User *user, const cstr *sk)
 {
   TEMPLATE_BEGIN
 #include "respond_user_template.h"

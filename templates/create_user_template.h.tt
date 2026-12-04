@@ -5,11 +5,11 @@
   </head>
   <body>
      <h1>Create profile</h1>
-     <form method="post" action="/users">
-       <label for="name">Name</label>
-       <input id="name" name="name" required pattern="[a-z0-9_\-]+">
+     <form method="post" action="/create">
+       <label for="username">Name</label>
+       <input id="username" name="username" required pattern="[a-z0-9_\-]+">
        <label for="description">Description</label>
-       <input id="description" name="description">
+       <input id="description" name="description" required>
        <button type="submit">Create</button>
      </form>
   </body>

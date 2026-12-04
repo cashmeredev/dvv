@@ -114,7 +114,7 @@ bool db_query_user(cstr *name, User *user) {
   }
 }
 
-bool db_insert_user(User *user, cstr *name, cstr *description)
+bool db_insert_user(User *user, cstr *name, cstr *description, cstr *sk)
 {
   sqlite3_stmt *statement;
   // TODO: return secret key to user
@@ -127,6 +127,9 @@ bool db_insert_user(User *user, cstr *name, cstr *description)
   cstr hex = cstr_init();
   for (c_range(i, c_countof(public_key))) {
     cstr_append_fmt(&hex, "%02x", public_key[i]);
+  }
+  for (c_range(i, c_countof(secret_key))) {
+    cstr_append_fmt(sk, "%02x", secret_key[i]);
   }
 
   sqlite3_prepare_v2(db, SQL_INSERT_USER, -1, &statement, NULL);
