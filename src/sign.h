@@ -1,6 +1,8 @@
 #include "monocypher-ed25519.h"
 #include <stdint.h>
 #include <sys/random.h>
+#include <stdbool.h>
+#include <string.h>
 
 static bool generate_keys(uint8_t secret_key[64], uint8_t public_key[32])
 {
@@ -28,4 +30,15 @@ static bool verify_project(const uint8_t public_key[32], const char *project_url
 {
   return crypto_ed25519_check(signature, public_key,
                               (const uint8_t *)project_url, strlen(project_url)) == 0;
+}
+
+
+static bool hex_to_bytes(const char *hex, uint8_t *out, size_t n)
+{
+  if (strlen(hex) != n * 2)
+    return false;
+  for (size_t i = 0; i < n; i++)
+    if (sscanf(&hex[i * 2], "%2hhx", &out[i]) != 1)
+      return false;
+  return true;
 }

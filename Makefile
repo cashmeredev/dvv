@@ -9,7 +9,7 @@ BIN			= build/main
 VENDOR_SRC	= vendor/monocypher.c vendor/monocypher-ed25519.c vendor/sqlite3.c
 VENDOR_OBJ	= $(patsubst vendor/%.c,build/%.o,$(VENDOR_SRC))
 
-.PHONY: run check analyze asan valgrind clean
+.PHONY: run cli check analyze asan valgrind clean
 
 run: $(BIN)
 	./$(BIN)
@@ -45,7 +45,7 @@ valgrind: $(BIN)-dbg
 	valgrind --track-fds=yes ./$(BIN)-dbg
 
 clean:
-	rm -f $(BIN) $(BIN)-asan $(BIN)-dbg build/tt $(TPL) $(VENDOR_OBJ) src/*.o
+	rm -f $(BIN) $(CLI_BIN) $(BIN)-asan $(BIN)-dbg build/tt $(TPL) $(VENDOR_OBJ) src/*.o
 
 build/tt: vendor/tt.c vendor/s.h vendor/memory.h
 	mkdir -p build
@@ -57,3 +57,13 @@ templates/%.h: templates/%.h.tt build/tt
 build/%.o: vendor/%.c vendor/monocypher.h
 	mkdir -p build
 	$(CC) -O2 -std=c11 -isystem vendor -c $< -o $@
+
+CLI_SRC		= src/cli.c
+CLI_BIN		= build/dvv-sign
+CLI_OBJ		= build/monocypher.o build/monocypher-ed25519.o
+
+cli: $(CLI_BIN)
+
+$(CLI_BIN): $(CLI_SRC) $(HDR) $(CLI_OBJ) Makefile
+	mkdir -p build
+	$(CC) $(CFLAGS) -Wno-unused-function $(VENDOR) $(CLI_SRC) $(CLI_OBJ) -o $@

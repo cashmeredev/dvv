@@ -77,7 +77,6 @@ void handle_request(struct http_request_s *request)
       respond(request, HTTP_OK, index);
     }
 
-  // TODO: make user handler generic
   else if (csview_equals(method, "GET") && csview_starts_with(target, "/@"))
     {
       csview username_sv = csview_subview(target, 2, target.size - 2);
