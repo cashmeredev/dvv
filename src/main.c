@@ -7,6 +7,7 @@
 #include "stc/cstr.h"
 #define i_import
 #include "stc/csview.h"
+#include "db.h"
 #include "config.h"
 #include "template.h"
 #include <stdbool.h>
@@ -96,9 +97,9 @@ void handle_request(struct http_request_s *request)
   else if (csview_equals(method, "GET") && csview_starts_with(target, "/@"))
     {
       csview username_sv = csview_subview(target, 2, target.size - 2);
-      cstr username = cstr_from_sv(username_sv);
+      cstr name = cstr_from_sv(username_sv);
       User user = {0};
-      bool found = config_query_user(&username, &user);
+      bool found = query_user(&name, &user);
       if (!found)
       {
         cstr not_found = render_error(HTTP_NOT_FOUND);
@@ -157,6 +158,10 @@ const int PORT = 8000;
 
 int main(void)
 {
+  if (!db_open())
+    {
+      return 1;
+    }
   struct http_server_s *server = http_server_init(PORT, handle_request);
   printf("starting dvv webserver");
   fflush(stdout);
