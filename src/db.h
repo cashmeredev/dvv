@@ -109,3 +109,24 @@ bool db_query_user(cstr *name, User *user) {
     return false;
   }
 }
+
+bool db_insert_user(User *user, cstr *name, cstr *description)
+{
+  sqlite3_stmt *statement;
+
+  sqlite3_prepare_v2(db, SQL_INSERT_USER, -1, &statement, NULL);
+
+  sqlite3_bind_text(statement, 1, cstr_str(name), -1, SQLITE_STATIC);
+  sqlite3_bind_text(statement, 2, cstr_str(description), -1, SQLITE_STATIC);
+  if (sqlite3_step(statement) == SQLITE_DONE)
+    {
+      sqlite3_finalize(statement);
+      user -> name = *name;
+      user -> description = *description;
+      return true;
+    }
+  else {
+    sqlite3_finalize(statement);
+    return false;
+  }
+}

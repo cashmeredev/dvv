@@ -8,7 +8,6 @@
 #define i_import
 #include "stc/csview.h"
 #include "db.h"
-#include "config.h"
 #include "template.h"
 #include <stdbool.h>
 #include "sign.h"
@@ -99,7 +98,7 @@ void handle_request(struct http_request_s *request)
       csview username_sv = csview_subview(target, 2, target.size - 2);
       cstr name = cstr_from_sv(username_sv);
       User user = {0};
-      bool found = query_user(&name, &user);
+      bool found = db_query_user(&name, &user);
       if (!found)
       {
         cstr not_found = render_error(HTTP_NOT_FOUND);
@@ -133,17 +132,32 @@ void handle_request(struct http_request_s *request)
       csview body = c_sv(raw_body.buf, raw_body.len);
 
       cstr username = cstr_init();
-      if (!form_get(body, "username", &username) || cstr_is_empty(&username))
+      cstr description = cstr_init();
+      if (
+          !form_get(body, "username", &username) || cstr_is_empty(&username) || \
+          !form_get(body, "description", &description) || cstr_is_empty(&description)
+         )
         {
           cstr_drop(&username);
+          cstr_drop(&description);
           cstr bad_request = render_error(HTTP_BAD_REQUEST);
           respond(request, HTTP_BAD_REQUEST, bad_request);
           return;
         }
 
-      // TODO: create user here
+      User user;
+      if (!db_insert_user(&user, &username, &description))
+        {
+          cstr_drop(&username);
+          cstr_drop(&description);
+          cstr bad_request = render_error(HTTP_BAD_REQUEST);
+          respond(request, HTTP_BAD_REQUEST, bad_request);
+          return;
+        }
+
+      respond(request, HTTP_SEE_OTHER, render_respond_user(&user));
       cstr_drop(&username);
-      respond(request, HTTP_SEE_OTHER, cstr_init());
+      cstr_drop(&description);
     }
   else
     {
