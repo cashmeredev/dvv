@@ -4,12 +4,25 @@
 
 dvv is a small web server where users can submit a wide variety of projects to verify their identity and authenticity.
 
-* Tasks [0/5]
+* Tasks [1/4]
 
 - [ ] Write Setup section in README
-- [ ] Replace user and project section in =config.toml= with sqlite3
+- [X] Replace user and project section in =config.toml= with sqlite3
 - [ ] Read URL and Port from args or env
-- [ ] Add queries to create, add, modify and delete user entries
+- [-] Add queries to create, add, modify and delete user entries
+
+* Test commands
+** Delete test user
+
+#+begin_src shell
+sqlite3 data/dvv.db "DELETE FROM users WHERE name = 'test';"
+#+end_src
+
+** Create test user
+
+#+begin_src shell
+curl -i -L -d "username=test&description=hallo" http://localhost:8000/create
+#+end_src
 
 * References
 - [[https://github.com/jedisct1/minisign#additional-tools-libraries-and-implementations][minisign]]
