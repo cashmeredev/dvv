@@ -58,6 +58,12 @@ static cstr render_respond_user(const User *user, const cstr *sk)
 #include "respond_user_template.h"
   TEMPLATE_END
 }
+static cstr render_add_project(void)
+{
+  TEMPLATE_BEGIN
+#include "add_project_template.h"
+  TEMPLATE_END
+}
 
 #undef TEMPLATE_BEGIN
 #undef TEMPLATE_END

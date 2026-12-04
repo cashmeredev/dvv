@@ -17,7 +17,7 @@ static bool generate_keys(uint8_t secret_key[64], uint8_t public_key[32])
 }
 
 /* signs the url of one project */
-static void sign_project(const uint8_t secret_key[64], const char *project_url,
+static inline void sign_project(const uint8_t secret_key[64], const char *project_url,
                          uint8_t signature[64])
 {
   crypto_ed25519_sign(signature, secret_key,
@@ -25,7 +25,7 @@ static void sign_project(const uint8_t secret_key[64], const char *project_url,
 }
 
 /* /\* checks the signature found in a project *\/ */
-static bool verify_project(const uint8_t public_key[32], const char *project_url,
+static inline bool verify_project(const uint8_t public_key[32], const char *project_url,
                            const uint8_t signature[64])
 {
   return crypto_ed25519_check(signature, public_key,
@@ -33,7 +33,7 @@ static bool verify_project(const uint8_t public_key[32], const char *project_url
 }
 
 
-static bool hex_to_bytes(const char *hex, uint8_t *out, size_t n)
+static inline bool hex_to_bytes(const char *hex, uint8_t *out, size_t n)
 {
   if (strlen(hex) != n * 2)
     return false;

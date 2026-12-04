@@ -134,6 +134,12 @@ void handle_request(struct http_request_s *request)
       cstr_drop(&description);
       cstr_drop(&sk);
     }
+
+  else if (csview_equals(method, "GET") && csview_equals(target, "/add"))
+    {
+      cstr add_project = render_add_project();
+      respond(request, HTTP_OK, add_project);
+    }
   else
     {
       /* respond with 404 not found for any other page */
