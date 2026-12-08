@@ -16,12 +16,13 @@ Even though Vouch has good intentions, I think it prevents new contributors who 
 
 Keyoxide was the inspiration for this project. I really like their approach, but I find the way verifications are handled there very frustrating.
 
-* Tasks [2/4]
+* Tasks [3/5]
 
 - [X] Replace user and project section in =config.toml= with sqlite3
 - [X] Add queries to create and append user and project entries
+- [X] Read URL and Port from args or env
 - [ ] Write Setup section in README
-- [ ] Read URL and Port from args or env
+- [ ] Add query to delete entries by user
 
 * Test commands
 ** Delete test user
