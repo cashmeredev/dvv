@@ -208,7 +208,7 @@ void handle_request(struct http_request_s *request)
         respond(request, HTTP_FORBIDDEN, bad_request);
         return;
       }
-    User user;
+    User user = {0};
     if (!db_query_user(&username, &user))
       {
         c_drop(cstr, &username, &url, &signature);
@@ -216,10 +216,10 @@ void handle_request(struct http_request_s *request)
         respond(request, HTTP_NOT_FOUND, not_found);
         return;
       }
-    User_drop(&user);
 
     cstr message = cstr_from_fmt("delete:%s", cstr_str(&url));
     bool authorized = verify_hex(cstr_str(&user.public_key), cstr_str(&message), cstr_str(&signature));
+    User_drop(&user);
     if (!authorized) {
       c_drop(cstr, &message, &username, &url, &signature);
       cstr forbidden = render_error(HTTP_FORBIDDEN);
