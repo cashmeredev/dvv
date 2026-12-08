@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Delete project</title>
+  </head>
+  <body>
+     <h1>Delete project</h1>
+     <p>Sign <code>delete:&lt;project-url&gt;</code> with <code>dvv-sign</code>.</p>
+     <form method="post" action="/delete">
+       <label for="username">Username</label>
+       <input id="username" name="username" required pattern="[a-z0-9_\-]+">
+       <label for="url">Project URL</label>
+       <input id="url" name="url" type="url" required>
+       <label for="signature">Signature</label>
+       <input id="signature" name="signature" required pattern="[0-9a-f]{128}">
+       <button type="submit">Delete</button>
+     </form>
+  </body>
+</html>

@@ -241,6 +241,8 @@ void handle_request(struct http_request_s *request)
         respond(request, HTTP_NOT_FOUND, not_found);
         return;
       }
+    cstr delete_project = render_delete_project();
+    respond(request, HTTP_SEE_OTHER, delete_project);
   }
   else
     {

@@ -65,6 +65,13 @@ static cstr render_add_project(void)
   TEMPLATE_END
 }
 
+static cstr render_delete_project(void)
+{
+  TEMPLATE_BEGIN
+#include "delete_project_template.h"
+  TEMPLATE_END
+}
+
 #undef TEMPLATE_BEGIN
 #undef TEMPLATE_END
 #undef STR
