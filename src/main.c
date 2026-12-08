@@ -189,6 +189,59 @@ void handle_request(struct http_request_s *request)
       cstr_drop(&url);
       cstr_drop(&signature);
     }
+  else if (csview_equals(method, "PORT") && csview_equals(target, "/delete")) {
+    struct http_string_s raw_body = http_request_body(request);
+    csview body = c_sv(raw_body.buf, raw_body.len);
+
+    cstr username  = cstr_init();
+    cstr url       = cstr_init();
+    cstr signature = cstr_init();
+
+    if (!form_get(body, "username", &username)   || cstr_is_empty(&username) || \
+        !form_get(body, "url", &url)             || cstr_is_empty(&url)      || \
+        !form_get(body, "signature", &signature) || cstr_is_empty(&signature))
+      {
+        cstr_drop(&username);
+        cstr_drop(&url);
+        cstr_drop(&signature);
+        cstr bad_request = render_error(HTTP_BAD_REQUEST);
+        respond(request, HTTP_FORBIDDEN, bad_request);
+        return;
+      }
+    User user;
+    if (!db_query_user(&username, &user))
+      {
+        cstr_drop(&username);
+        cstr_drop(&url);
+        cstr_drop(&signature);
+        cstr not_found = render_error(HTTP_NOT_FOUND);
+        respond(request, HTTP_NOT_FOUND, not_found);
+        return;
+      }
+    User_drop(&user);
+
+    cstr message = cstr_from_fmt("delete:%s", cstr_str(&url));
+    bool authorized = verify_hex(cstr_str(&user.public_key), cstr_str(&message), cstr_str(&signature));
+    cstr_drop(&message);
+    if (!authorized) {
+      cstr_drop(&username);
+      cstr_drop(&url);
+      cstr_drop(&signature);
+      cstr forbidden = render_error(HTTP_FORBIDDEN);
+      respond(request, HTTP_FORBIDDEN, forbidden);
+      return;
+    }
+
+    if (!db_delete_project(&username, &url))
+      {
+        cstr_drop(&username);
+        cstr_drop(&url);
+        cstr_drop(&signature);
+        cstr not_found = render_error(HTTP_NOT_FOUND);
+        respond(request, HTTP_NOT_FOUND, not_found);
+        return;
+      }
+  }
   else
     {
       /* respond with 404 not found for any other page */
