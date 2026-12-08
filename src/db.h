@@ -85,6 +85,8 @@ void User_drop(User *self)
   "INSERT INTO projects (user_id, name, url, signature) "     \
   "SELECT id, ?2, ?3, ?4 FROM users WHERE name = ?1;"
 
+#define SQL_DELETE_PROJECT                                    \
+  "DELETE FROM projects WHERE url = ?2 AND user_id = (SELECT id FROM users WHERE name = ?1);"
 static sqlite3 *db;
 static bool db_open(void)
 {
@@ -180,6 +182,23 @@ bool db_insert_project(cstr *username, cstr *name, cstr *url, cstr *signature)
   sqlite3_bind_text(statement, 3, cstr_str(url),       -1, SQLITE_STATIC);
   sqlite3_bind_text(statement, 4, cstr_str(signature), -1, SQLITE_STATIC);
   if (sqlite3_step(statement) == SQLITE_DONE) {
+    sqlite3_finalize(statement);
+    return true;
+  }
+  else {
+    sqlite3_finalize(statement);
+    return false;
+  }
+}
+
+bool db_delete_project(cstr *username, cstr *url)
+{
+  sqlite3_stmt *statement;
+  sqlite3_prepare_v2(db, SQL_DELETE_PROJECT, -1, &statement, NULL);
+
+  sqlite3_bind_text(statement, 1, cstr_str(username), -1, SQLITE_STATIC);
+  sqlite3_bind_text(statement, 2, cstr_str(url), -1, SQLITE_STATIC);
+  if (sqlite3_step(statement) == SQLITE_DONE && sqlite3_changes(db) == 1) {
     sqlite3_finalize(statement);
     return true;
   }
