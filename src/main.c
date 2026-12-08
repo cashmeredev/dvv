@@ -116,8 +116,7 @@ void handle_request(struct http_request_s *request)
           !form_get(body, "description", &description) || cstr_is_empty(&description)
          )
         {
-          cstr_drop(&username);
-          cstr_drop(&description);
+          c_drop(cstr, &username, &description);
           cstr bad_request = render_error(HTTP_BAD_REQUEST);
           respond(request, HTTP_BAD_REQUEST, bad_request);
           return;
@@ -127,18 +126,14 @@ void handle_request(struct http_request_s *request)
       cstr sk = cstr_init();
       if (!db_insert_user(&user, &username, &description, &sk))
         {
-          cstr_drop(&username);
-          cstr_drop(&description);
-          cstr_drop(&sk);
+          c_drop(cstr, &username, &description, &sk);
           cstr bad_request = render_error(HTTP_BAD_REQUEST);
           respond(request, HTTP_BAD_REQUEST, bad_request);
           return;
         }
 
       respond(request, HTTP_OK, render_respond_user(&user, &sk));
-      cstr_drop(&username);
-      cstr_drop(&description);
-      cstr_drop(&sk);
+      c_drop(cstr, &username, &description, &sk);
     }
 
   else if (csview_equals(method, "GET") && csview_equals(target, "/add"))
@@ -162,10 +157,7 @@ void handle_request(struct http_request_s *request)
           !form_get(body, "signature", &signature) || cstr_is_empty(&signature)
          )
         {
-          cstr_drop(&username);
-          cstr_drop(&project_name);
-          cstr_drop(&url);
-          cstr_drop(&signature);
+          c_drop(cstr, &username, &project_name, &url, &signature);
           cstr bad_request = render_error(HTTP_BAD_REQUEST);
           respond(request, HTTP_BAD_REQUEST, bad_request);
           return;
@@ -173,21 +165,14 @@ void handle_request(struct http_request_s *request)
 
       if (!db_insert_project(&username, &project_name, &url, &signature))
         {
-          cstr_drop(&username);
-          cstr_drop(&project_name);
-          cstr_drop(&url);
-          cstr_drop(&signature);
+          c_drop(cstr, &username, &project_name, &url, &signature);
           cstr bad_request = render_error(HTTP_BAD_REQUEST);
           respond(request, HTTP_BAD_REQUEST, bad_request);
           return;
         }
 
       respond(request, HTTP_SEE_OTHER, cstr_from_fmt("/@%s", cstr_str(&username)));
-
-      cstr_drop(&username);
-      cstr_drop(&project_name);
-      cstr_drop(&url);
-      cstr_drop(&signature);
+      c_drop(cstr, &username, &project_name, &url, &signature);
     }
   else if (csview_equals(method, "GET") && csview_equals(target, "/delete")) {
     cstr delete_project = render_delete_project();
@@ -205,9 +190,7 @@ void handle_request(struct http_request_s *request)
         !form_get(body, "url", &url)             || cstr_is_empty(&url)      || \
         !form_get(body, "signature", &signature) || cstr_is_empty(&signature))
       {
-        cstr_drop(&username);
-        cstr_drop(&url);
-        cstr_drop(&signature);
+        c_drop(cstr, &username, &url, &signature);
         cstr bad_request = render_error(HTTP_BAD_REQUEST);
         respond(request, HTTP_FORBIDDEN, bad_request);
         return;
@@ -215,9 +198,7 @@ void handle_request(struct http_request_s *request)
     User user;
     if (!db_query_user(&username, &user))
       {
-        cstr_drop(&username);
-        cstr_drop(&url);
-        cstr_drop(&signature);
+        c_drop(cstr, &username, &url, &signature);
         cstr not_found = render_error(HTTP_NOT_FOUND);
         respond(request, HTTP_NOT_FOUND, not_found);
         return;
@@ -226,11 +207,8 @@ void handle_request(struct http_request_s *request)
 
     cstr message = cstr_from_fmt("delete:%s", cstr_str(&url));
     bool authorized = verify_hex(cstr_str(&user.public_key), cstr_str(&message), cstr_str(&signature));
-    cstr_drop(&message);
     if (!authorized) {
-      cstr_drop(&username);
-      cstr_drop(&url);
-      cstr_drop(&signature);
+      c_drop(cstr, &message, &username, &url, &signature);
       cstr forbidden = render_error(HTTP_FORBIDDEN);
       respond(request, HTTP_FORBIDDEN, forbidden);
       return;
@@ -238,17 +216,13 @@ void handle_request(struct http_request_s *request)
 
     if (!db_delete_project(&username, &url))
       {
-        cstr_drop(&username);
-        cstr_drop(&url);
-        cstr_drop(&signature);
+        c_drop(cstr, &username, &url, &signature);
         cstr not_found = render_error(HTTP_NOT_FOUND);
         respond(request, HTTP_NOT_FOUND, not_found);
         return;
       }
       respond(request, HTTP_SEE_OTHER, cstr_from_fmt("/@%s", cstr_str(&username)));
-      cstr_drop(&username);
-      cstr_drop(&url);
-      cstr_drop(&signature);
+      c_drop(cstr, &username, &url, &signature);
       return;
   }
   else
