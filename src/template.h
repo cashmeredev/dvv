@@ -31,7 +31,7 @@ static cstr render_error(int code)
   TEMPLATE_END
 }
 
-static cstr render_index(const char *title)
+static cstr render_index(const char *title, Users *users)
 {
   TEMPLATE_BEGIN
 #include "index_template.h"

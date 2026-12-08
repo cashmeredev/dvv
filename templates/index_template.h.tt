@@ -6,5 +6,11 @@
   <body>
      <h1>%STR(title)%</h1>
      <p><a href="/create">Create an account</a></p>
+     <h2>Users</h2>
+     <ul>
+    %for (c_each(it, Users, *users)) {%
+        <li><a href="/@%STR(cstr_str(it.ref))%">%STR(cstr_str(it.ref))%</a></li>
+    %}%
+     </ul>
   </body>
 </html>

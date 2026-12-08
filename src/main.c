@@ -85,7 +85,14 @@ void handle_request(struct http_request_s *request)
 
   ROUTE("GET", "/")
     {
-      cstr index = render_index("Don't vouch, VERIFY!");
+      Users users = {0};
+      if (!db_query_users(&users))
+        {
+          cstr not_found = render_error(HTTP_NOT_FOUND);
+          respond(request, HTTP_NOT_FOUND, not_found);
+          return;
+        }
+      cstr index = render_index("Don't vouch, VERIFY!", &users);
       respond(request, HTTP_OK, index);
     }
 

@@ -53,6 +53,9 @@ void User_drop(User *self)
   Projects_drop(&self->projects);
 }
 
+#define T Users, cstr
+#include "stc/vec.h"
+
 #define DATABASE_PATH "./data/dvv.db"
 
 #define SQL_SCHEMA                                                       \
@@ -87,6 +90,10 @@ void User_drop(User *self)
 
 #define SQL_DELETE_PROJECT                                    \
   "DELETE FROM projects WHERE url = ?2 AND user_id = (SELECT id FROM users WHERE name = ?1);"
+
+#define SQL_SELECT_USERS                                      \
+  "SELECT name from users;"
+
 static sqlite3 *db;
 static bool db_open(void)
 {
@@ -206,4 +213,16 @@ bool db_delete_project(cstr *username, cstr *url)
     sqlite3_finalize(statement);
     return false;
   }
+}
+
+bool db_query_users(Users *users)
+{
+  sqlite3_stmt *statement;
+
+  if (sqlite3_prepare_v2(db, SQL_SELECT_USERS, -1, &statement, NULL) != SQLITE_OK) return false;
+  while (sqlite3_step(statement) == SQLITE_ROW) {
+    Users_push(users, cstr_from((const char *)sqlite3_column_text(statement, 0)));
+  }
+  sqlite3_finalize(statement);
+  return true;
 }
