@@ -56,7 +56,8 @@ void User_drop(User *self)
 #define T Users, cstr
 #include "stc/vec.h"
 
-#define DATABASE_PATH "./data/dvv.db"
+// TODO: mkdir if not exist
+#define DATABASE_PATH "dvv.db"
 
 #define SQL_SCHEMA                                                       \
   "PRAGMA foreign_keys = ON;"                                            \

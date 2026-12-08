@@ -2,44 +2,30 @@
 
 * Description
 
-dvv is a small web server where users can submit a wide variety of projects to verify their identity and authenticity.
+DVV is a small web server and command-line interface (CLI) that allows users to create profiles and verify their skills, profiles, and projects using cryptographic signatures.
 
-
-dvv is a small web server + CLI where users can create a profile and verify their skills using cryptographic signatures.
-
-The project was born out of frustration with [[https://github.com/mitchellh/vouch][vouch]] and [[https://keyoxide.org/][keyoxide]].
+The project was born out of frustration with [[https://github.com/mitchellh/vouch][vouch]] and [[https://keyoxide.org/][Keyoxide]].
 
 ** vouch
-Even though Vouch has good intentions, I think it prevents new contributors who don’t personally know anyone on a project from contributing to it.
+
+Although Vouch has good intentions, I believe it prevents new contributors who don't know anyone personally involved in a project from participating.
 
 ** keyoxide
 
-Keyoxide was the inspiration for this project. I really like their approach, but I find the way verifications are handled there very frustrating.
+Vouch has good intentions, but I think it stops new contributors who don't know anyone personally working on a project from getting involved.
 
-* Tasks [3/5]
+* Tasks [5/6]
 
 - [X] Replace user and project section in =config.toml= with sqlite3
 - [X] Add queries to create and append user and project entries
 - [X] Read URL and Port from args or env
+- [X] Add query to delete entries by user
+- [X] Create database if not exists.
 - [ ] Write Setup section in README
-- [ ] Add query to delete entries by user
-
-* Test commands
-** Delete test user
-
-#+begin_src shell
-sqlite3 data/dvv.db "DELETE FROM users WHERE name = 'test';"
-#+end_src
-
-** Create test user
-
-#+begin_src shell
-curl -i -L -d "username=test&description=hallo" http://localhost:8000/create
-#+end_src
 
 * References
 
-- [[https://github.com/jedisct1/minisign#additional-tools-libraries-and-implementations][minisign]]
+- [[https://monocypher.org/][monocypher]]
 - [[https://github.com/jeremycw/httpserver.h][httpserver.h]]
 - [[https://github.com/tsoding/skedudle/blob/master/src/tt.c][tt.c (templ like templating engine in c)]]
 - [[https://github.com/stclib/STC][stc]]
