@@ -189,7 +189,11 @@ void handle_request(struct http_request_s *request)
       cstr_drop(&url);
       cstr_drop(&signature);
     }
-  else if (csview_equals(method, "PORT") && csview_equals(target, "/delete")) {
+  else if (csview_equals(method, "GET") && csview_equals(target, "/delete")) {
+    cstr delete_project = render_delete_project();
+    respond(request, HTTP_OK, delete_project);
+  }
+  else if (csview_equals(method, "POST") && csview_equals(target, "/delete")) {
     struct http_string_s raw_body = http_request_body(request);
     csview body = c_sv(raw_body.buf, raw_body.len);
 
@@ -241,8 +245,11 @@ void handle_request(struct http_request_s *request)
         respond(request, HTTP_NOT_FOUND, not_found);
         return;
       }
-    cstr delete_project = render_delete_project();
-    respond(request, HTTP_SEE_OTHER, delete_project);
+      respond(request, HTTP_SEE_OTHER, cstr_from_fmt("/@%s", cstr_str(&username)));
+      cstr_drop(&username);
+      cstr_drop(&url);
+      cstr_drop(&signature);
+      return;
   }
   else
     {
