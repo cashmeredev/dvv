@@ -22,6 +22,7 @@ typedef enum {
   HTTP_CONFLICT    = 409, // username is taken
 } http_status;
 
+#define TEXT_HTML http_response_header(response, "Content-Type", "text/html; charset=utf-8");
 static void respond(struct http_request_s *request, http_status status, cstr page)
 {
   struct http_response_s *response = http_response_init();
@@ -30,7 +31,7 @@ static void respond(struct http_request_s *request, http_status status, cstr pag
 
   /* 20x */
   case HTTP_OK:
-    http_response_header(response, "Content-Type", "text/html; charset=utf-8");
+    TEXT_HTML
     http_response_header(response, "Cache-Control", "no-store");
     http_response_body(response, cstr_str(&page), (int)cstr_size(&page));
     break;
@@ -39,27 +40,27 @@ static void respond(struct http_request_s *request, http_status status, cstr pag
   case HTTP_SEE_OTHER:
     // TODO: rename page to better variable
     http_response_header(response, "Location", cstr_str(&page));
-    http_response_header(response, "Content-Type", "text/html; charset=utf-8");
+    TEXT_HTML
     break;
 
   /* 40x */
   case HTTP_BAD_REQUEST: // 400
-    http_response_header(response, "Content-Type", "text/html; charset=utf-8");
+    TEXT_HTML
     http_response_header(response, "Cache-Control", "no-store");
     http_response_body(response, cstr_str(&page), (int)cstr_size(&page));
     break;
   case HTTP_FORBIDDEN: // 403
-    http_response_header(response, "Content-Type", "text/html; charset=utf-8");
+    TEXT_HTML
     http_response_header(response, "Cache-Control", "no-store");
     http_response_body(response, cstr_str(&page), (int)cstr_size(&page));
     break;
   case HTTP_NOT_FOUND: // 404
-    http_response_header(response, "Content-Type", "text/html; charset=utf-8");
+    TEXT_HTML
     http_response_header(response, "Cache-Control", "no-store");
     http_response_body(response, cstr_str(&page), (int)cstr_size(&page));
     break;
   case HTTP_CONFLICT:
-    http_response_header(response, "Content-Type", "text/html; charset=utf-8");
+    TEXT_HTML
     http_response_header(response, "Cache-Control", "no-store");
     http_response_body(response, cstr_str(&page), (int)cstr_size(&page));
     break;
@@ -68,22 +69,27 @@ static void respond(struct http_request_s *request, http_status status, cstr pag
   cstr_drop(&page);
 }
 
+#define ROUTE(mmethod, path) \
+  if (csview_equals(method, mmethod) && csview_equals(target, path))
+
+#define ROUTE_PREFIX(mmethod, prefix) \
+  if (csview_equals(method, mmethod) && csview_starts_with(target, prefix))
+
 void handle_request(struct http_request_s *request)
 {
-
   /* get http method and target */
   struct http_string_s raw_method = http_request_method(request);
   struct http_string_s raw_target = http_request_target(request);
   csview method = c_sv(raw_method.buf, raw_method.len);
   csview target = c_sv(raw_target.buf, raw_target.len);
 
-  if (csview_equals(method, "GET") && csview_equals(target, "/"))
+  ROUTE("GET", "/")
     {
       cstr index = render_index("Don't vouch, VERIFY!");
       respond(request, HTTP_OK, index);
     }
 
-  else if (csview_equals(method, "GET") && csview_starts_with(target, "/@"))
+  else ROUTE_PREFIX("GET", "/@")
     {
       csview username_sv = csview_subview(target, 2, target.size - 2);
       cstr name = cstr_from_sv(username_sv);
@@ -99,12 +105,12 @@ void handle_request(struct http_request_s *request)
       respond(request, HTTP_OK, render);
     }
 
-  else if (csview_equals(method, "GET") && csview_equals(target, "/create"))
+  else ROUTE("GET", "/create")
     {
       cstr create_user = render_create_user();
       respond(request, HTTP_OK, create_user);
     }
-  else if (csview_equals(method, "POST") && csview_equals(target, "/create"))
+  else ROUTE("POST", "/create")
     {
       struct http_string_s raw_body = http_request_body(request);
       csview body = c_sv(raw_body.buf, raw_body.len);
@@ -136,12 +142,12 @@ void handle_request(struct http_request_s *request)
       c_drop(cstr, &username, &description, &sk);
     }
 
-  else if (csview_equals(method, "GET") && csview_equals(target, "/add"))
+  else ROUTE("GET", "/add")
     {
       cstr add_project = render_add_project();
       respond(request, HTTP_OK, add_project);
     }
-  else if (csview_equals(method, "POST") && csview_equals(target, "/add"))
+  else ROUTE("POST", "/add")
     {
       struct http_string_s raw_body = http_request_body(request);
       csview body = c_sv(raw_body.buf, raw_body.len);
@@ -174,11 +180,11 @@ void handle_request(struct http_request_s *request)
       respond(request, HTTP_SEE_OTHER, cstr_from_fmt("/@%s", cstr_str(&username)));
       c_drop(cstr, &username, &project_name, &url, &signature);
     }
-  else if (csview_equals(method, "GET") && csview_equals(target, "/delete")) {
+  else ROUTE("GET", "/delete") {
     cstr delete_project = render_delete_project();
     respond(request, HTTP_OK, delete_project);
-  }
-  else if (csview_equals(method, "POST") && csview_equals(target, "/delete")) {
+    }
+  else ROUTE("POST", "/delete") {
     struct http_string_s raw_body = http_request_body(request);
     csview body = c_sv(raw_body.buf, raw_body.len);
 
