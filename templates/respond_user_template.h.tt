@@ -4,10 +4,19 @@
     <title>Profile created</title>
   </head>
   <body>
+     <nav>
+       <a href="/">Home</a> |
+       <a href="/create">Create profile</a> |
+       <a href="/add">Add project</a> |
+       <a href="/delete">Delete project</a>
+     </nav>
+     <hr>
      <h1>Profile created</h1>
      <p>Your profile <a href="/@%STR(cstr_str(&user->name))%">@%STR(cstr_str(&user->name))%</a> has been created.</p>
      <h2>Your secret key</h2>
      <p><strong>Warning:</strong> This key is shown only once. Copy it now and store it somewhere safe. It cannot be recovered.</p>
      <pre>%STR(cstr_str(sk))%</pre>
+     <h2>Next step</h2>
+     <p>Save the key as <code>sk.dvv</code>, sign your project URL with <code>dvv-sign sk.dvv &lt;project-url&gt;</code> and <a href="/add">add your first project</a>.</p>
   </body>
 </html>

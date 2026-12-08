@@ -4,12 +4,25 @@
     <title>Create profile</title>
   </head>
   <body>
+     <nav>
+       <a href="/">Home</a> |
+       <a href="/create">Create profile</a> |
+       <a href="/add">Add project</a> |
+       <a href="/delete">Delete project</a>
+     </nav>
+     <hr>
      <h1>Create profile</h1>
+     <p>After creating your profile you get a secret key. You need it to sign your projects.</p>
      <form method="post" action="/create">
-       <label for="username">Name</label>
-       <input id="username" name="username" required pattern="[a-z0-9_\-]+">
-       <label for="description">Description</label>
-       <input id="description" name="description" required>
+       <p>
+         <label for="username">Name</label><br>
+         <input id="username" name="username" required pattern="[a-z0-9_\-]+">
+         <small>Lowercase letters, digits, _ and -</small>
+       </p>
+       <p>
+         <label for="description">Description</label><br>
+         <input id="description" name="description" required>
+       </p>
        <button type="submit">Create</button>
      </form>
   </body>

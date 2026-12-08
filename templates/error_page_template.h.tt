@@ -4,6 +4,14 @@
     <title>Error code %INT(code)%</title>
   </head>
   <body>
+     <nav>
+       <a href="/">Home</a> |
+       <a href="/create">Create profile</a> |
+       <a href="/add">Add project</a> |
+       <a href="/delete">Delete project</a>
+     </nav>
+     <hr>
      <h1>Error code %INT(code)%</h1>
+     <p><a href="/">Back to the start page</a></p>
   </body>
 </html>
