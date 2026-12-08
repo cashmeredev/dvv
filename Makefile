@@ -12,7 +12,7 @@ VENDOR_OBJ	= $(patsubst vendor/%.c,build/%.o,$(VENDOR_SRC))
 .PHONY: run cli check analyze asan valgrind clean
 
 run: $(BIN)
-	./$(BIN)
+	./$(BIN) 127.0.0.1 8000
 
 $(BIN): $(SRC) $(HDR) $(TPL) $(VENDOR_OBJ) Makefile
 	mkdir -p build

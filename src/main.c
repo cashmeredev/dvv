@@ -192,16 +192,28 @@ void handle_request(struct http_request_s *request)
 
 }
 
-const int PORT = 8000;
-
-int main(void)
+int main(int argc, char *argv[])
 {
+  const char *program_name = argv[0];
+  if (argc != 3) {
+    // TODO: allow ipv4 address only
+    fprintf(stderr, "Usage: %s <address> <PORT>\n", program_name);
+    return 1;
+  }
+  const char *address = argv[1];
+  char *end;
+  long port = strtol(argv[2], &end, 10);
+  if (end == argv[2] || *end != '\0' || port < 1 || port > 665535) {
+    fprintf(stderr, "Invalid port: %s\n", argv[2]);
+    return 1;
+  }
+
   if (!db_open())
     {
       return 1;
     }
-  struct http_server_s *server = http_server_init(PORT, handle_request);
-  printf("starting dvv webserver");
-  http_server_listen(server);
+  struct http_server_s *server = http_server_init((int)port, handle_request);
+  printf("starting webserver on %s:%d\n", address, (int)port);
+  http_server_listen_addr(server, address);
   return 0;
 }
