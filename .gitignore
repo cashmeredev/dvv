@@ -3,3 +3,4 @@ build/*
 templates/*.h
 *.db
 *.dvv
+/result
