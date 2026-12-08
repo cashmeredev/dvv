@@ -42,3 +42,11 @@ static inline bool hex_to_bytes(const char *hex, uint8_t *out, size_t n)
       return false;
   return true;
 }
+
+static inline bool verify_hex(const char *public_key_hex, const char *message, const char *signature_hex) {
+  uint8_t public_key[32];
+  uint8_t signature[64];
+  if (!hex_to_bytes(public_key_hex, public_key, sizeof(public_key))) return false;
+  if (!hex_to_bytes(signature_hex, signature, sizeof(signature))) return false;
+  return verify_project(public_key, message, signature);
+}
