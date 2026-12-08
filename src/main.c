@@ -17,8 +17,9 @@ typedef enum {
   HTTP_OK          = 200,
   HTTP_SEE_OTHER   = 303, // Post, Redirect, Get
   HTTP_BAD_REQUEST = 400, // Invalid Input
-  HTTP_CONFLICT    = 409, // username is taken
+  HTTP_FORBIDDEN   = 403,
   HTTP_NOT_FOUND   = 404,
+  HTTP_CONFLICT    = 409, // username is taken
 } http_status;
 
 static void respond(struct http_request_s *request, http_status status, cstr page)
@@ -42,12 +43,17 @@ static void respond(struct http_request_s *request, http_status status, cstr pag
     break;
 
   /* 40x */
-  case HTTP_BAD_REQUEST:
+  case HTTP_BAD_REQUEST: // 400
     http_response_header(response, "Content-Type", "text/html; charset=utf-8");
     http_response_header(response, "Cache-Control", "no-store");
     http_response_body(response, cstr_str(&page), (int)cstr_size(&page));
     break;
-  case HTTP_NOT_FOUND:
+  case HTTP_FORBIDDEN: // 403
+    http_response_header(response, "Content-Type", "text/html; charset=utf-8");
+    http_response_header(response, "Cache-Control", "no-store");
+    http_response_body(response, cstr_str(&page), (int)cstr_size(&page));
+    break;
+  case HTTP_NOT_FOUND: // 404
     http_response_header(response, "Content-Type", "text/html; charset=utf-8");
     http_response_header(response, "Cache-Control", "no-store");
     http_response_body(response, cstr_str(&page), (int)cstr_size(&page));
