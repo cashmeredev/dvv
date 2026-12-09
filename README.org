@@ -14,14 +14,60 @@ Although Vouch has good intentions, I believe it prevents new contributors who d
 
 Vouch has good intentions, but I think it stops new contributors who don't know anyone personally working on a project from getting involved.
 
-* Tasks [5/6]
+** Setup
+*** Requirements
+
+- =clang= with a static C library (the binaries are linked with =-static=)
+- =make=
+
+*** Build
+
+Build the web server and the signing tool:
+
+#+begin_src sh
+make build/main build/dvv-sign
+#+end_src
+
+The binaries are written to =build/main= and =build/dvv-sign=.
+
+*** Run the web server
+
+#+begin_src sh
+./build/main <address> <port>
+#+end_src
+
+The database, =dvv.db=, is created in the current working directory when the server is first started. Therefore, start the server from the directory where the data should be stored.
+
+**** Example
+
+#+begin_src sh
+./build/main 127.0.0.1 8000
+#+end_src
+
+*** Sign a project
+
+The server shows your secret key once when you create a profile. Save it as =sk.dvv= and sign the URL of your project.
+
+#+begin_src sh
+./build/dvv-sign sk.dvv <project-url>
+#+end_src
+
+Paste the printed signature into the form on =/add=.
+
+**** Example
+
+#+begin_src sh
+./build/dvv-sign sk.dvv https://github.com/cashmeredev/dvv
+#+end_src
+
+* Tasks [6/6]
 
 - [X] Replace user and project section in =config.toml= with sqlite3
 - [X] Add queries to create and append user and project entries
 - [X] Read URL and Port from args or env
 - [X] Add query to delete entries by user
 - [X] Create database if not exists.
-- [ ] Write Setup section in README
+- [X] Write Setup section in README
 
 * References
 
@@ -30,3 +76,11 @@ Vouch has good intentions, but I think it stops new contributors who don't know 
 - [[https://github.com/tsoding/skedudle/blob/master/src/tt.c][tt.c (templ like templating engine in c)]]
 - [[https://github.com/stclib/STC][stc]]
 - [[https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/303][303 See Other]]
+
+* Demo
+
+You can visit the demo instance on [[https://dvv.copland.systems][dvv.copland.systems]]
+
+** Signature
+
+=869da7391eea0a27f9ba0450de024dda181ec6f2bf14af50714fe62c8d3e4f64e45b609034d71b93ac98b4600294353af474681c51740062cc8731e42b251f0b=
