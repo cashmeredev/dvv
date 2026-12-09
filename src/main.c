@@ -176,6 +176,24 @@ void handle_request(struct http_request_s *request)
           return;
         }
 
+      User user = {0};
+      if (!db_query_user(&username, &user))
+        {
+          c_drop(cstr, &username, &project_name, &url, &signature);
+          cstr not_found = render_error(HTTP_NOT_FOUND);
+          respond(request, HTTP_NOT_FOUND, not_found);
+          return;
+        }
+
+      if (!verify_hex(cstr_str(&user.public_key), cstr_str(&url), cstr_str(&signature))) {
+        User_drop(&user);
+
+        c_drop(cstr, &username, &project_name, &url, &signature);
+        respond(request, HTTP_FORBIDDEN, render_error(HTTP_FORBIDDEN));
+        return;
+      }
+      User_drop(&user);
+
       if (!db_insert_project(&username, &project_name, &url, &signature))
         {
           c_drop(cstr, &username, &project_name, &url, &signature);
