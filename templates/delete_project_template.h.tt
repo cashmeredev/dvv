@@ -12,7 +12,7 @@
      </nav>
      <hr>
      <h1>Delete project</h1>
-     <p>Sign the deletion with <code>dvv-sign &lt;sk.dvv&gt; delete:&lt;project-url&gt;</code> and paste the signature below.</p>
+     <p>Sign the deletion with <code><a href="https://github.com/cashmeredev/dvv/releases/latest">dvv-sign</a> &lt;sk.dvv&gt; delete:&lt;project-url&gt;</code> and paste the signature below.</p>
      <form method="post" action="/delete">
        <p>
          <label for="username">Username</label><br>

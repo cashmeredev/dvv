@@ -16,7 +16,7 @@
      <h2>How it works</h2>
      <ol>
        <li><a href="/create">Create a profile</a> and store the secret key you get. It is shown only once.</li>
-       <li>Sign the URL of your project: <code>dvv-sign &lt;sk.dvv&gt; &lt;project-url&gt;</code></li>
+       <li>Sign the URL of your project: <code><a href="https://github.com/cashmeredev/dvv/releases/latest">dvv-sign</a> &lt;sk.dvv&gt; &lt;project-url&gt;</code></li>
        <li><a href="/add">Add the project</a> to your profile with that signature.</li>
        <li>Link the signature in the project itself, for example in its README, pointing to your dvv profile. That way the connection goes both ways.</li>
        <li>That's it: anyone can now verify that the project is yours, without having to vouch for you.</li>

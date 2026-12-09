@@ -12,7 +12,7 @@
      </nav>
      <hr>
      <h1>Add project</h1>
-     <p>Sign the project URL with <code>dvv-sign &lt;sk.dvv&gt; &lt;project-url&gt;</code> and paste the signature below.</p>
+     <p>Sign the project URL with <code><a href="https://github.com/cashmeredev/dvv/releases/latest">dvv-sign</a> &lt;sk.dvv&gt; &lt;project-url&gt;</code> and paste the signature below.</p>
      <form method="post" action="/add">
        <p>
          <label for="username">Username</label><br>
