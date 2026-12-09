@@ -1,6 +1,7 @@
 {
   lib,
   clangStdenv,
+  glibc,
 }:
 clangStdenv.mkDerivation rec {
   pname = "dvv";
@@ -15,6 +16,9 @@ clangStdenv.mkDerivation rec {
   nativeBuildInputs = [ ];
   buildflags = [
     "build/main"
+  ];
+  buildInputs = [
+    glibc.static
   ];
 
   # unpackPhase = ''
