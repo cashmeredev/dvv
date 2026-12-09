@@ -1,4 +1,4 @@
-CC			= clang
+CC			= clang -static
 VENDOR      = -isystem vendor -DEPOLL -D_DEFAULT_SOURCE -Itemplates
 CFLAGS		= -Wall -Wextra -O2 -Wpedantic -Wshadow -Wconversion -Wformat=2 -Wvla -std=c11 -Werror
 DBGFLAGS	= -Wall -Wextra -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer

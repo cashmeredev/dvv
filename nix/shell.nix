@@ -1,7 +1,6 @@
-let
-  sources = import ../npins;
-  pkgs = import sources.nixpkgs { };
-in
+{
+  pkgs
+}:
 pkgs.mkShell {
   name = "dvv";
 
@@ -12,7 +11,9 @@ pkgs.mkShell {
 
   nativeBuildInputs = [ ];
 
-  buildInputs = [ ];
+  buildInputs = [
+    pkgs.glibc.static
+  ];
 
   env = { };
 
