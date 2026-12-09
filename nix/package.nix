@@ -38,7 +38,7 @@ clangStdenv.mkDerivation rec {
 
   buildPhase = ''
     runHook preBuild
-    make build/main
+    make build/main build/dvv-sign
     runHook postBuild
   '';
 
@@ -51,6 +51,7 @@ clangStdenv.mkDerivation rec {
   installPhase = ''
     runHook preInstall
     install -Dm755 build/main $out/bin/dvv
+    install -Dm755 build/dvv-sign $out/bin/dvv-sign
     runHook postInstall
   '';
 
@@ -61,8 +62,8 @@ clangStdenv.mkDerivation rec {
   # '';
 
   meta = {
-    description = "";
-    homepage = "https://example.org";
+    description = "DVV is a small web server and command-line interface (CLI) that allows users to create profiles and verify their skills, profiles, and projects using cryptographic signatures.";
+    homepage = "https://dvv.copland.systems";
     license = lib.licenses.mit;
     mainProgram = "dvv";
   };
