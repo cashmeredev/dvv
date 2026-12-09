@@ -1,8 +1,8 @@
 {
   lib,
-  stdenv,
+  clangStdenv,
 }:
-stdenv.mkDerivation rec {
+clangStdenv.mkDerivation rec {
   pname = "dvv";
   version = "1.0.0";
 
